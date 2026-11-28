@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+audit/
+build/
+previews/
+# generated previews / audit sheets (may contain Mojang textures)
+*.png
+.DS_Store
