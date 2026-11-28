@@ -10,7 +10,7 @@ It teaches the agent how to paint item and block textures that look like they be
 
 ## Features
 
-- **Step 0 – Material Brief**: before painting, the agent must answer four questions — what the block/item is, its physical and surface properties, a real-world analogue (mineral, rock, tissue, artefact) and a vanilla structural anchor texture.
+- **Step 0 – Material Brief**: before painting, the agent must answer five questions — what the block/item is, its physical and surface properties, a real-world analogue (mineral, rock, tissue, artefact), a vanilla structural anchor texture, and **the style target: what it imitates** (vanilla itself, or a subject from another game / work — then source reference images, identity traits and the source palette come first, and "a fan recognises it at 1x" outranks every numeric check).
 - **Step 1 – Vanilla reference extraction**: find and extract vanilla textures from a client JAR, inspect their palette and value structure, and use them as targets.
 - **Step 2 – Palette building**: Watt-style hue shifting (lights +10–20° toward warm, shadows 15–30° toward cool), no pure black/white, shared darks, 80/20 complementary focus, the two-tier block palette (structural tones + micro-grain sub-tones) and a dedicated branch for dark materials (absolute chroma, four dark hue trajectories).
 - **Step 3 – Techniques by material**: items and weapons (silhouette first, selective outlining / sel-out, 45° diagonal axis, centring and margins, ingot archetype, jaggie-free curves), natural blocks (pixel clusters, no orphan pixels, the 3×3 seamless four-step method), vanilla block topology (planks, bricks, chiseled, sandstone five-piece suite, ores, torus-seamless tiling), stone building families mapped onto 5 vanilla brick skeletons, recolouring pipelines and practical advice for mod projects.
@@ -129,7 +129,7 @@ Not an official Minecraft product. Not approved by or associated with Mojang or 
 
 ### 功能
 
-- **Step 0 繪製前設定卡（Material Brief）**：動手前必須回答四題——它是什麼、物理與表面特性、現實世界的參照物（礦物、岩石、生物組織、器物），以及原版結構基準貼圖。
+- **Step 0 繪製前設定卡（Material Brief）**：動手前必須回答五題——它是什麼、物理與表面特性、現實世界的參照物（礦物、岩石、生物組織、器物）、原版結構基準貼圖，以及**要模仿什麼**（原版本身，或其他遊戲／作品的題材——後者要先附原作參考圖、列出身分特徵與原作色票，「原作玩家在 1x 認得出來」優先於所有數值檢核）。
 - **Step 1 原版參考提取**：從 Client JAR 找出並提取原版貼圖，檢視色盤與明度結構，當作目標值。
 - **Step 2 建構色盤**：Watt 式色相偏移（亮部往暖 +10~20°、暗部往冷 15~30°）、拒絕純黑純白、共通暗部、80/20 互補焦點、方塊雙層色階（結構主色＋微紋理副色），以及深色材質專項（絕對彩度、四種深色色相軌跡）。
 - **Step 3 依材質選工法**：物品與武器（剪影優先、選擇性外框 Sel-Out、45° 對角主軸、置中留白、金屬錠原型、無鋸齒曲線）、自然方塊（像素簇、消滅孤兒像素、3×3 無縫四部曲）、原版方塊拓撲（木板、磚、雕紋、砂岩五件套、礦石、環面無縫）、對應到 5 種原版磚形骨架的石材建材家族、重新上色管線，以及模組專案的實務建議。

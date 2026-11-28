@@ -21,9 +21,9 @@ This skill is the governing standard for making **Minecraft vanilla-style (1.14+
 
 ## Step 0: Mandatory pre-painting setup — the Material Brief (real-world / vanilla double reference card)
 
-**Before you write any pixel-generation code or touch a canvas, you must explicitly answer the following 4 questions and output them to the user (or in your notes) as a Material Brief.** Never apply filters or paint blindly without having worked out what the material is and what it looks like in the real world:
+**Before you write any pixel-generation code or touch a canvas, you must explicitly answer the following 5 questions and output them to the user (or in your notes) as a Material Brief.** Never apply filters or paint blindly without having worked out what the material is and what it looks like in the real world:
 
-### 📋 Material Brief: the four mandatory questions
+### 📋 Material Brief: the five mandatory questions
 1. **What is this block / item? (Identity & Lore Role)**
    - **Role and purpose**: is it natural strata rock, corrupted organic tissue, a processed building material (bricks / polished / planks), or a weapon / staff / trinket of a particular tier?
    - **Environment and mood**: which biome or depth does it belong to (e.g. weathered surface sandstone, a sculk abyss layer, a dark forest, a charoite vein)? This determines its **ambient light temperature** and its **shared dark**.
@@ -41,6 +41,15 @@ This skill is the governing standard for making **Minecraft vanilla-style (1.14+
      - *Example 3 (a custom bone-spike hammer based on the vanilla `mace.png`)*: reference a real **medieval flanged warhammer** combined with **deep-sea chitin exoskeleton / whalebone** — a heavy dark-teal metal head and energy core in the centre, with flanges on both sides made of curved, pointed, matte calcareous fossil-exoskeleton spikes.
 4. **Which vanilla texture is its structural anchor? (Vanilla Structural Anchor)**
    - Explicitly list 1–2 reference textures extracted from the vanilla client JAR (e.g. `item/mace.png`, `block/deepslate.png`, `block/cobblestone.png`), state **which proportions / density you are borrowing**, and **how you will reshape the structure according to the real-world properties above** (never change only the colour without changing the structure!).
+
+5. **What are you imitating? (Style Target: source work / style goal)**
+   - **Say first "what it should look like"**: is the texture meant to look like vanilla Minecraft itself, or is it something from **another work** (e.g. Slime Rancher 2, an anime, another mod, the user's concept art) translated into Minecraft style? The priorities differ:
+     - **Pure vanilla style**: follow every rule in this skill.
+     - **Subject from another work**: **"a fan of the original recognises it at a glance" outranks every numeric rule.** Minecraft rules only govern *pixel technique* (16×16, selective outline, top-left light, few colours, pixel clusters); **shapes, signature features and colours belong to the source work.**
+   - **A source reference is mandatory**: at least one screenshot or official artwork of the source per item / block / mob (ask the user, or take it from the official wiki), shown in the comparison sheet as the **primary reference**; vanilla textures are only technique references. **No source reference, no painting** — ask the user first.
+   - **List 3+ identity traits**: things that must still read at 1x, e.g. "slime: big black eyes + highlight + smile, candy colours, jelly gloss", "vacpack: wide nozzle + tank on the back + chunky body". Tick them off one by one when done.
+   - **Source palette**: sample main / light / dark colours straight from the source reference; you may only add in-between steps for the pixel ramp — **never darken, cool down or desaturate the signature colours as a whole** (a pink slime must not turn maroon).
+   - **Never use the previous batch of AI-made textures as the style reference**: compare every texture with the source again, or the style drifts further with each batch (the telephone-game effect).
 
 ---
 
@@ -150,6 +159,7 @@ Applies to: all custom weapons, tools, staffs, amulets and core items (e.g. a cu
    - Handle and blade run strictly along the main diagonal **$y = 15 - x$**, from bottom-left $(0,15)$ to top-right $(15,0)$.
    - Diagonals are always **1:1 steps** (one pixel up for every pixel right); the main axis and blade edges **must not use 2:1 or irregular steps**.
    - **Crossguards and pickaxe heads** are **mirror-symmetric** about the $y = 15 - x$ axis.
+   - **Scope**: only for long, one-end-held tools — swords, pickaxes, axes, shovels, hoes, staffs. Guns, cannons, backpacks, vacuum guns, machines and chunky gadgets **must not be forced onto the 45° diagonal**; use short, bulky silhouettes like vanilla crossbow / spyglass / brush / bow and follow the source's shape.
 2. **Centring and margins (generic items, `item/generated`)**: food, ingots, gems, dyes, potions and so on keep their body inside the central **12×12 – 14×14** area, with **1–2 px of transparent margin** all around.
 3. **Ingot archetype**: use a **2:1 slope** (up 1 px for every 2 px across) to fake an isometric view, split into **3 faces**: top face (brightest), short left bevel (midtone), long bottom-right side (dark).
 4. **Jaggie-free curves**: the step lengths along a curve must **change monotonically**, e.g. **4 → 2 → 1 → 2 → 4**; do not mix long and short runs at random (e.g. 1 → 3 → 1).
@@ -182,6 +192,7 @@ Applies to: rock, strata, cobblestone, bricks, planks, sand and dirt, bark.
      | `chiseled_sandstone` | Creeper (the desert's signature hostile mob) | Two square eyes, a mouth extending downward |
      | `chiseled_red_sandstone` | Wither | Skull eye sockets, a horizontal row of skulls |
      | `chiseled_polished_blackstone` | Piglin (inhabitant of the bastions) | Wide snout, ears on both sides |
+   - **Scope**: this "bevelled frame + symmetric centre motif" is for **decorative** chiseled / cut blocks only. **Machines, functional blocks and containers** must show their own function (nozzle, screen, pipes, intake, mesh…), like vanilla dispenser / observer / furnace faces that tell you what they are; several machines in a set must not share one skeleton with only the centre motif swapped.
 
      When planning your own mod, first make a table of "biome (the stone's home) → emblem head → identifying features", so every stone's chiseled variant maps to one mob.
 4. **Sedimentary / sandstone five-piece suite (`top` / `side` / `bottom` / `cut` / `chiseled`)**: `top` uses a narrow span ($\Delta\text{Lum} \approx 0.11 \sim 0.18$) of fully soft sand-grain clusters; `side` has a horizontally compacted cap layer at $y=0..3$ and a semi-closed network of rounded clastic cells at $y=4..15$; `bottom` is a full field of rough clastic cells without highlights (see handbook section 8.3).
@@ -257,6 +268,8 @@ The script writes `build/previews/texture_audit_<name>.png` (change it with `--o
 - [ ] **16.** (items) **no L-shaped doubled corners** / (blocks) **planks in 4 rows, staggered brick courses, bevelled chiseled frame, ore rim keeps the base stone** (according to `--kind`).
 - [ ] **17.** (handheld) **pixels follow the $y = 15 - x$ axis** / (chiseled) **central mirror symmetry, emblem is the head of the biome's mob** / (ore) **1 px shadow under ore clusters**.
 - [ ] **18.** (blocks) **Anti-flatness & soft transitions**: the largest single colour share is $\le 55\%$, the adjacent-pixel texture change rate is $\ge 45\%$, and at least $20\%$ of the colour boundaries are soft cushioning transitions with $\Delta\text{Lum} < 0.10$ (eliminating the AI flat-fill plastic look and hard multi-step cliffs).
+
+> **All checks passing ≠ done.** The 18 checks measure technique only (colour count, value steps, hue shift, doubled corners, margins); they cannot tell whether it *looks right*. The last gate is always a human look: the comparison sheet must show three columns — **new texture, the source / Step 0 question 5 primary reference, the vanilla anchor** — and ask "would a fan of the source recognise it at 1x?". Warnings that are necessary to match the style target (the source's saturated candy colours, strong highlights, jelly gloss…) **are acceptable**, but state the reason per texture in the report; never darken, muddy or genericise a texture just to reach 0 warnings.
 
 > The thresholds were calibrated on vanilla 26.x (26.2/26.3) textures; items 12 (hue shift), 15 (item margin) and 16 (ore rim) are **stricter than vanilla**, so vanilla textures themselves often trigger warnings. New textures must comply; when reworking existing textures, "no worse than vanilla" is the floor.
 
