@@ -13,6 +13,9 @@ Vanilla Minecraft texture extractor, structure analyser and automated checker
    - Fabric Loom 專案快取 / project Loom cache:
      .gradle/loom-cache/minecraftMaven/net/minecraft/minecraft-clientOnly-*/<ver>/*.jar（及 minecraft-merged-*）
    - Fabric Loom 全域快取 / global Loom cache: ~/.gradle/caches/fabric-loom/<ver>/minecraft-client*.jar
+   - NeoForge ModDevGradle 專案 / project: build/moddev/artifacts/minecraft-patched-<ver>.jar
+     （在 git worktree 裡也會找主工作目錄 / also checks the main checkout inside a git worktree）
+   - NeoForm 全域快取 / global NeoForm cache: ~/.gradle/caches/neoformruntime/artifacts/minecraft_<ver>_client.jar
    - 官方啟動器 / official launcher: .minecraft/versions/<ver>/<ver>.jar
      (Windows %APPDATA%\\.minecraft, macOS ~/Library/Application Support/minecraft, Linux ~/.minecraft)
 2. 支援搜尋 (`--search <keyword>`) 或提取原版材質（例如 `item/mace.png`、`block/deepslate.png`）。
@@ -105,14 +108,53 @@ def _launcher_dirs() -> list[Path]:
     return dirs
 
 
+def _neoforge_mc_version(ver: str) -> str:
+    """NeoForge 版本號 → Minecraft 版本（26.3.0.118 → 26.3；21.1.77 → 1.21.1），讓排序和其他來源一致。
+    NeoForge version → Minecraft version (26.3.0.118 → 26.3; 21.1.77 → 1.21.1) so it sorts like the other sources."""
+    m = re.match(r"^(\d+)\.(\d+)\.(\d+)", ver)
+    if not m:
+        return ver
+    major, minor, patch = (int(g) for g in m.groups())
+    if major >= 26:
+        return f"{major}.{minor}" + (f".{patch}" if patch else "")
+    return f"1.{major}" + (f".{minor}" if minor else "")
+
+
+def _main_worktree(root: Path) -> Path | None:
+    """在 git worktree 裡時回傳主工作目錄（建置產物通常只在那裡）。
+    Inside a git worktree, return the main checkout (build outputs usually live only there)."""
+    git = root / ".git"
+    if not git.is_file():
+        return None
+    try:
+        line = git.read_text(encoding="utf-8").strip()
+    except OSError:
+        return None
+    if not line.startswith("gitdir:"):
+        return None
+    gitdir = Path(line[len("gitdir:"):].strip())
+    if not gitdir.is_absolute():
+        gitdir = (root / gitdir).resolve()
+    # <main>/.git/worktrees/<name>
+    if gitdir.parent.name == "worktrees" and gitdir.parent.parent.name == ".git":
+        return gitdir.parent.parent.parent
+    return None
+
+
 def _jar_candidates(root: Path) -> list[tuple[str, int, Path]]:
     """(版本, 來源優先序, 路徑)；來源優先序越小越優先（同版本時）。"""
     found: list[tuple[str, int, Path]] = []
     roots = []
-    for r in (root, Path.cwd().resolve()):
-        if r not in roots:
+    for r in (root, Path.cwd().resolve(), _main_worktree(root)):
+        if r is not None and r not in roots:
             roots.append(r)
     for r in roots:
+        # NeoForge ModDevGradle：build/moddev/artifacts/minecraft-patched-<版本>.jar（含原版 assets）
+        moddev = r / "build" / "moddev" / "artifacts"
+        if moddev.is_dir():
+            for jar in moddev.glob("minecraft-patched-*.jar"):
+                if jar.is_file() and not jar.name.endswith(("-sources.jar", "-javadoc.jar")):
+                    found.append((_neoforge_mc_version(jar.stem[len("minecraft-patched-"):]), 6, jar))
         maven = r / ".gradle" / "loom-cache" / "minecraftMaven" / "net" / "minecraft"
         if maven.is_dir():
             for prio, prefix in ((0, "minecraft-clientOnly-"), (1, "minecraft-merged-")):
@@ -132,6 +174,13 @@ def _jar_candidates(root: Path) -> list[tuple[str, int, Path]]:
                 for jar in sorted(vdir.glob("minecraft-client*.jar")):
                     if jar.is_file() and jar.name not in ("minecraft-client-only.jar", "minecraft-client.jar"):
                         found.append((vdir.name, 4, jar))
+
+    # NeoForge / NeoForm 全域快取 / global NeoForm cache: minecraft_<ver>_client.jar
+    neoform = gradle_home / "caches" / "neoformruntime" / "artifacts"
+    if neoform.is_dir():
+        for jar in neoform.glob("minecraft_*_client.jar"):
+            if jar.is_file():
+                found.append((jar.stem[len("minecraft_"):-len("_client")], 7, jar))
 
     for mc in _launcher_dirs():
         versions = mc / "versions"
@@ -167,10 +216,12 @@ def find_vanilla_client_jar(root: Path, explicit: str | None = None) -> tuple[Pa
 
 NO_JAR_HELP = (
     "未找到 Minecraft Client JAR。請用 --jar <路徑> 或環境變數 MC_CLIENT_JAR 指定你自己合法取得的 client jar\n"
-    "（例如官方啟動器的 .minecraft/versions/<版本>/<版本>.jar，或 Fabric Loom 快取裡的 minecraft-clientOnly-*.jar）。\n"
+    "（例如官方啟動器的 .minecraft/versions/<版本>/<版本>.jar、Fabric Loom 快取裡的 minecraft-clientOnly-*.jar，\n"
+    "或 NeoForge 專案 build/moddev/artifacts/ 裡的 minecraft-patched-*.jar）。\n"
     "No Minecraft client JAR found. Pass --jar <path> or set the MC_CLIENT_JAR environment variable to your own,\n"
-    "legally obtained client jar (e.g. the launcher's .minecraft/versions/<version>/<version>.jar, or a Fabric Loom\n"
-    "cache jar such as minecraft-clientOnly-*.jar). Local PNG files can still be checked without a jar."
+    "legally obtained client jar (e.g. the launcher's .minecraft/versions/<version>/<version>.jar, a Fabric Loom\n"
+    "cache jar such as minecraft-clientOnly-*.jar, or a NeoForge project's build/moddev/artifacts/minecraft-patched-*.jar).\n"
+    "Local PNG files can still be checked without a jar."
 )
 
 
@@ -990,7 +1041,7 @@ def main() -> int:
         description="Minecraft 原版材質提取與 18 項檢核自動化工具 / "
                     "Vanilla Minecraft texture extractor and 18-check vanilla-style texture auditor",
         epilog="Client JAR 優先順序 / JAR priority: --jar > MC_CLIENT_JAR > auto-detect "
-               "(Fabric Loom caches, official launcher .minecraft/versions; newest version wins). "
+               "(Fabric Loom caches, NeoForge build/moddev and NeoForm caches, official launcher .minecraft/versions; newest version wins). "
                "輸出 / Output: build/previews/texture_audit_<name>.png under the Gradle project root or the cwd.",
     )
     parser.add_argument("targets", nargs="*",

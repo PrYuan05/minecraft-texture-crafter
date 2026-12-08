@@ -1,18 +1,22 @@
 ---
 name: minecraft-texture-crafter
-description: "Hands-on skill for painting Minecraft vanilla-style (Jappa style) textures with pixel-art colour theory. Use whenever you paint, rework, adjust or review any texture for a Minecraft mod or resource pack: items, weapons and tools (e.g. a custom hammer based on the vanilla mace.png), blocks, ores, wood or entities. Combines: (0) a pre-painting Material Brief with real-world / vanilla references, (1) extracting vanilla textures from the client JAR (Fabric Loom cache or official launcher), (2) Watt hue shifting, (3) Plantkillable silhouettes, selective outlining (sel-out) and pixel clusters, (4) the ArtsByKev / MoreByKev 3x3 seamless tiling workflow, (5) Cotufa + Jappa numeric palette and vanilla geometry / topology rules (high-contrast item ramps vs. two-tier block palettes, anti AI flat-fill, 45-degree axis, 12-14 px centring, planks / bricks / chiseled / sandstone / ore topology, torus-seamless tiling), plus 18 automated checks (--kind per material type)."
+description: "Hands-on skill for painting Minecraft vanilla-style (Jappa style) textures with pixel-art colour theory. Use whenever you paint, rework, adjust or review any texture for a Minecraft mod or resource pack: items, weapons and tools (e.g. a custom hammer based on the vanilla mace.png), blocks, ores, wood or mobs (entities), and when fixing stretched textures, broken UVs or mixed resolution on custom (non-cube) 3D models or packing and painting UVs for new ones. Combines: (0) a pre-painting Material Brief with real-world / vanilla references, (1) extracting vanilla textures from the client JAR (Fabric Loom cache, NeoForge build output or official launcher), (2) Watt hue shifting, (3) Plantkillable silhouettes, selective outlining (sel-out) and pixel clusters, (4) the ArtsByKev / MoreByKev 3x3 seamless tiling workflow, (5) Cotufa + Jappa numeric palette and vanilla geometry / topology rules (high-contrast item ramps vs. two-tier block palettes, anti AI flat-fill, 45-degree axis, 12-14 px centring, planks / bricks / chiseled / sandstone / ore topology, torus-seamless tiling), (6) a mob texture guide (measured vanilla calibration, box UV, in-game face shading, 3-5 colours per material, climate variants), (7) one texel density per non-cube model (inspect_model_uv.py) and (8) zero-overlap UV packing + a scripted Screen Space Brush for new 3D models (ssbrush_baker.py); 20 checks in total."
 ---
 
 # 🎨 Minecraft Texture Painting & Vanilla Reference Skill (`minecraft-texture-crafter`)
 
-This skill is the governing standard for making **Minecraft vanilla-style (1.14+ Jappa style)** item and block textures. Every texture must balance **real-world material logic**, a **vanilla structural reference (vanilla archive reference)** and **pixel colour theory (hue shifting & value contrast)** at the same time.
+This skill is the governing standard for making **Minecraft vanilla-style (1.14+ Jappa style)** item, block and mob textures and textures for custom 3D models. Every texture must balance **real-world material logic**, a **vanilla structural reference (vanilla archive reference)** and **pixel colour theory (hue shifting & value contrast)** at the same time.
 
 > [!IMPORTANT]
 > For the full theory and the Blockbench seamless-tiling techniques, consult the handbook in this folder at any time:
 > [`references/texture_art_handbook.md`](references/texture_art_handbook.md)
+>
+> **For mobs (`textures/entity/`) use the mob guide instead**: [`references/mob_texture_guide.md`](references/mob_texture_guide.md) (Technique F).
+> **Custom (non-cube) models**: see Technique G (fixing texel density on existing models) and Technique H (UV packing and painting for new models).
 
 > [!NOTE]
 > All script commands in this document are relative to the **skill folder** (`python -I scripts/inspect_vanilla_texture.py ...`).
+> Bundled scripts: `inspect_vanilla_texture.py` (items / blocks, 18 checks), `inspect_mob_texture.py` (mobs), `inspect_model_uv.py` (model texel density), `ssbrush_baker.py` (UV packing + painting for new 3D models; needs numpy).
 > When the skill is installed in a project at `.claude/skills/minecraft-texture-crafter/`, the full path is
 > `.claude/skills/minecraft-texture-crafter/scripts/inspect_vanilla_texture.py` (for Antigravity, `.agent/skills/...`).
 > The check thresholds were calibrated on vanilla 26.x (26.2/26.3) textures; the script works with any recent version's client JAR.
@@ -61,6 +65,7 @@ Vanilla textures and models live inside the Minecraft **client JAR** (a standard
 2. **Auto-detect (when nothing is specified, the newest version found wins)**:
    - **Project Fabric Loom cache**: `.gradle/loom-cache/minecraftMaven/net/minecraft/minecraft-clientOnly-*/<version>/minecraft-clientOnly-*-<version>.jar` (or `minecraft-merged-*`)
    - **Global Fabric Loom cache**: `~/.gradle/caches/fabric-loom/<version>/minecraft-client-only.jar` (or `minecraft-client.jar`)
+   - **NeoForge project (ModDevGradle)**: `build/moddev/artifacts/minecraft-patched-<version>.jar` (inside a git worktree the main checkout is searched too), or the global `~/.gradle/caches/neoformruntime/artifacts/minecraft_<version>_client.jar`
    - **Official launcher**: `.minecraft/versions/<version>/<version>.jar` (Windows `%APPDATA%\.minecraft`, macOS `~/Library/Application Support/minecraft`, Linux `~/.minecraft`)
 3. **Texture paths inside the JAR**: `assets/minecraft/textures/item/<name>.png`, `assets/minecraft/textures/block/<name>.png`, `assets/minecraft/textures/entity/<name>.png`
 4. **Project reference archives**: if the project root contains delivery-candidate or reference resource-pack `.zip` files, treat them as the user's data; do not delete or overwrite them.
@@ -85,7 +90,7 @@ The script extracts the texture from the vanilla `.jar`, prints an HSV palette t
 - **Control the number of colours, and the two-tier block palette (count each material ramp separately)**:
   - **Items**: one ramp per material, **4–7 colours** (items need high contrast at 16×16 to show lit surfaces and the outline silhouette). Composite items (wooden handle + metal blade) get one ramp per material.
   - **Blocks (the key anti-flat-fill rule)**: **5–8 colours** per material, and you must use a **two-tier palette**:
-    1. **Structural ramp (4–5 colours, $\Delta V \approx 8\% \sim 14\%$ between anchors)**: handles cracks, grooves, bevelled cut faces and lit rims; for matte rock / sandstone / wood keep the total value span at $\Delta\text{Lum} \approx 0.18 \sim 0.38$ (pure fine-sand top faces $0.10 \sim 0.20$), and **never** push it above $0.45$ metal-level extreme contrast.
+    1. **Structural ramp (4–5 colours, $\Delta V \approx 8\% \sim 14\%$ between anchors)**: handles cracks, grooves, bevelled cut faces and lit rims; for matte rock / sandstone / wood keep the total value span at $\Delta\text{Lum} \approx 0.18 \sim 0.38$ (pure fine-sand top faces $\,0.10 \sim 0.20$), and **never** push it above $\,0.45$ metal-level extreme contrast.
     2. **Micro-grain and cushioning sub-tones (1–3 colours, close neighbours inserted around the base colour at $\Delta V \approx 2.5\% \sim 6\%$ / $\Delta\text{Lum} \approx 0.03 \sim 0.07$)**: used to weave the grain of the base material and to cushion deep cracks against lit faces. **Do not delete all the near-identical sub-tones just to hit "only 4–5 colours with every step $\ge 10\%$", or the midtones collapse into a single flat plastic slab!**
   - **No unstructured airbrush gradients**: every pixel is a colour explicitly defined in the palette; it is only past 9–10 colours of unstructured transition that a texture turns into a blurry photo (banding).
 
@@ -102,19 +107,19 @@ Shifts are always measured **relative to the base colour**, not by dragging colo
 
 | Ramp step | Hue ($H$) trend | Saturation ($S$) trend | Value ($V$) trend | Practical rule |
 | :--- | :--- | :--- | :--- | :--- |
-| **Specular** | Base $+15^\circ \sim +20^\circ$ (toward yellow / warm white) | Low ($25\% \sim 40\%$) | Very high ($85\% \sim 95\%$) | Glint; never use `#FFFFFF` |
-| **Light** | Base $+10^\circ$ (toward warm) | Medium-low ($45\% \sim 55\%$) | High ($70\% \sim 80\%$) | Main colour of the top-left lit surface |
-| **Base / Mid** | The material's standard hue | Medium ($50\% \sim 65\%$) | Medium ($50\% \sim 65\%$) | Reference point that defines the object's colour |
-| **Shadow** | Base shifted $15^\circ$ toward cool (cyan / blue / purple) | By reflectivity (up for metal and gems, flat for rock) | Low ($30\% \sim 45\%$) | Bottom-right unlit side, with a cool ambient feel |
-| **Darkest / Outline** | Base shifted $25^\circ \sim 30^\circ$ toward cool (deep blue / deep purple-brown) | High ($75\% \sim 85\%$) | Very low ($15\% \sim 25\%$) | Outlines and deep cracks; never use `#000000` |
+| **Specular** | Base $+15^\circ \sim +20^\circ$ (toward yellow / warm white) | Low ($\,25\% \sim 40\%$) | Very high ($\,85\% \sim 95\%$) | Glint; never use `#FFFFFF` |
+| **Light** | Base $+10^\circ$ (toward warm) | Medium-low ($\,45\% \sim 55\%$) | High ($\,70\% \sim 80\%$) | Main colour of the top-left lit surface |
+| **Base / Mid** | The material's standard hue | Medium ($\,50\% \sim 65\%$) | Medium ($\,50\% \sim 65\%$) | Reference point that defines the object's colour |
+| **Shadow** | Base shifted $\,15^\circ$ toward cool (cyan / blue / purple) | By reflectivity (up for metal and gems, flat for rock) | Low ($\,30\% \sim 45\%$) | Bottom-right unlit side, with a cool ambient feel |
+| **Darkest / Outline** | Base shifted $\,25^\circ \sim 30^\circ$ toward cool (deep blue / deep purple-brown) | High ($\,75\% \sim 85\%$) | Very low ($\,15\% \sim 25\%$) | Outlines and deep cracks; never use `#000000` |
 
 #### 🌑 Dedicated branch for dark and black materials (mandatory when mean luminance $\overline{\text{Lum}} \le 0.25$ or mean $V \le 32\%$; see handbook chapter 9)
-- **Pick one of four hue trajectories (lights are not forced toward $55^\circ$ yellow)**:
+- **Pick one of four hue trajectories (lights are not forced toward $\,55^\circ$ yellow)**:
   1. **Neutral lights $\to$ cool abyss** (e.g. `deepslate`, `basalt`, dark slate-like stones): lights and midtones stay $S \le 6\%$ pure grey, shadows turn blue-purple ($H \approx 190^\circ \sim 285^\circ, S\uparrow$).
-  2. **Cool reflected lights $\to$ warm brown midtones $\to$ deep crimson-purple cracks** (e.g. `blackstone`, `netherite`, black basalt-like stones): lights are cool violet-blue greys ($215^\circ \sim 315^\circ$), midtones turn warm brown, deep cracks converge to dark red-purple ($310^\circ \sim 360^\circ$ or $0^\circ \sim 45^\circ$).
+  2. **Cool reflected lights $\to$ warm brown midtones $\to$ deep crimson-purple cracks** (e.g. `blackstone`, `netherite`, black basalt-like stones): lights are cool violet-blue greys ($\,215^\circ \sim 315^\circ$), midtones turn warm brown, deep cracks converge to dark red-purple ($\,310^\circ \sim 360^\circ$ or $\,0^\circ \sim 45^\circ$).
   3. **Constant medium-high saturation darks** (e.g. `nether_bricks`, `dark_oak`): at very low value ($\overline{\text{Lum}} \le 0.20$) keep $S \approx 40\% \sim 80\%$ throughout to preserve the local colour.
-  4. **Abyss base + fluorescent highlights** (e.g. `sculk`): darks cover $>80\%$, lights shift toward cyan-green and $S$ rises inversely to $85\% \sim 96\%$.
-- **Dark value span and area ratio**: a reasonable total span for dark blocks is $\Delta\text{Lum} \approx 0.11 \sim 0.29$; dark items may use adjacent steps of $\Delta V \ge 3.5\%$ (at most 3 micro-transitions). For very dark materials the darkest 2–3 steps must cover $65\% \sim 85\%$ of the canvas, and the brightest highlight step stays within $\le 10\%$ of the area.
+  4. **Abyss base + fluorescent highlights** (e.g. `sculk`): darks cover $>80\%$, lights shift toward cyan-green and $S$ rises inversely to $\,85\% \sim 96\%$.
+- **Dark value span and area ratio**: a reasonable total span for dark blocks is $\Delta\text{Lum} \approx 0.11 \sim 0.29$; dark items may use adjacent steps of $\Delta V \ge 3.5\%$ (at most 3 micro-transitions). For very dark materials the darkest 2–3 steps must cover $\,65\% \sim 85\%$ of the canvas, and the brightest highlight step stays within $\le 10\%$ of the area.
 - **Absolute chroma in the very darks**: when $V < 15\%$, ignore the spurious HSV $S=100\%$ spikes caused by integer RGB steps and use absolute chroma $C = \frac{\max-\min}{255} < 8\%$ to classify the colour as a low-chroma transition.
 
 ### 2.3 Shared dark and colour hierarchy
@@ -140,7 +145,7 @@ Applies to: all custom weapons, tools, staffs, amulets and core items (e.g. a cu
 1. **Extract the vanilla skeleton**:
    - Extract a vanilla item of the same kind from the JAR (e.g. `item/mace.png` for hammers, `item/netherite_sword.png` for swords) and study its **diagonal handle axis** (from bottom-left `(0,15)` to top-right), **centre-of-mass proportions** and **handle thickness**.
 2. **Silhouette first, then reshape from the real-world reference**:
-   - Reshape the outline according to the real-world reference from Step 0 so that, shrunk to $1\times$ inventory size, it is instantly distinguishable from the vanilla item (e.g. a bone-spike hammer adds outward-flaring **fossil bone spikes `#D8E0A8` – `#8A9668`** at the top-left and bottom-right of the head, with a **cyan energy core** set in the centre).
+   - Reshape the outline according to the real-world reference from Step 0 so that, shrunk to $\,1\times$ inventory size, it is instantly distinguishable from the vanilla item (e.g. a bone-spike hammer adds outward-flaring **fossil bone spikes `#D8E0A8` – `#8A9668`** at the top-left and bottom-right of the head, with a **cyan energy core** set in the centre).
    - **Eliminate jaggies**: make sure diagonal and curved outlines step in a smooth, regular rhythm (e.g. `1 -> 1 -> 2 -> 2 -> 3`); never allow abrupt `1 -> 3 -> 1` jumps.
 3. **Top-left light source and per-material shading**:
    - Top-left edges are lit, bottom-right edges are in shadow.
@@ -165,19 +170,19 @@ Applies to: all custom weapons, tools, staffs, amulets and core items (e.g. a cu
 4. **Jaggie-free curves**: the step lengths along a curve must **change monotonically**, e.g. **4 → 2 → 1 → 2 → 4**; do not mix long and short runs at random (e.g. 1 → 3 → 1).
 5. **Corner-touching outlines**: 1 px outlines on curves and diagonals connect **corner to corner**; **never leave 2×2 L-shaped solid corners (doubled corners)** — remove the extra pixel on the inside of the corner.
 
-### Technique B: Natural blocks and building materials — "Plantkillable pixel-cluster noise reduction + the ArtsByKev $3 \times 3$ seamless four-step method"
+### Technique B: Natural blocks and building materials — "Plantkillable pixel-cluster noise reduction + the ArtsByKev $\,3 \times 3$ seamless four-step method"
 Applies to: rock, strata, cobblestone, bricks, planks, sand and dirt, bark.
 
 1. **No orphan pixels, use pixel clustering**:
    - **Never sprinkle random single pixels (pixel noise)!**
    - Group 2–6 pixels of the same ramp step into **clusters**, and let the real rock texture from Step 0 decide the cluster shape (e.g. round clusters for cobblestone, flat horizontal layers for shale / slate, swirling fibres for charoite).
 2. **Contrast control and balanced visual weight (avoid the grid effect)**:
-   - Blocks need a narrower, softer value span than items, and the four quadrants of the $16 \times 16$ tile must carry balanced visual weight, so that large tiled areas do not show a tic-tac-toe grid or repeating spots.
+   - Blocks need a narrower, softer value span than items, and the four quadrants of the $\,16 \times 16$ tile must carry balanced visual weight, so that large tiled areas do not show a tic-tac-toe grid or repeating spots.
 3. **Seamless four-step SOP (all coordinates must use `(x % 16, y % 16)` wrap-around mapping)**:
-   - **Step 3.1 Base & grout**: fill the base with the **second-darkest colour**, then use the **darkest (cool-shifted) colour** to draw a semi-closed, irregular crack network that crosses the $16 \times 16$ borders naturally (no straight crosshair lines, and no scattered floating dashes on a flat base).
+   - **Step 3.1 Base & grout**: fill the base with the **second-darkest colour**, then use the **darkest (cool-shifted) colour** to draw a semi-closed, irregular crack network that crosses the $\,16 \times 16$ borders naturally (no straight crosshair lines, and no scattered floating dashes on a flat base).
    - **Step 3.2 Block in multi-tone grain clusters**: weave **2–3 near-identical midtones ($\Delta\text{Lum} \approx 0.03 \sim 0.06$)** through the inside of every stone / flat face, eliminating any monochrome flat dead zone of $\ge 4 \times 5$ (even `cut_*` stone and the background plate of `chiseled_*` blocks need subtle sandy mottling!).
-   - **Step 3.3 Top-left lighting & 1-step cushioning**: paint the **light step (warm-shifted)** along the **top-left edge of every cluster** (the brightest pixels must sit on a second-brightest cluster, never float alone in the base colour, which causes a snowy speckle); along the **bottom-right edge (just inside the dark crack)** you must add a $1\text{ px}$ **second-darkest cushion step** — never let the deepest crack cut straight into a bright face or slam into the brightest highlight!
-   - **Step 3.4 $3 \times 3$ and zoom-out inspection**: look at the $3 \times 3$ ($48 \times 48$) and $4 \times 4$ ($64 \times 64$) tiled arrays and break up any eye-catching structure that reads as "a row of eyes / smiley faces / repeating horizontal dashes".
+   - **Step 3.3 Top-left lighting & 1-step cushioning**: paint the **light step (warm-shifted)** along the **top-left edge of every cluster** (the brightest pixels must sit on a second-brightest cluster, never float alone in the base colour, which causes a snowy speckle); along the **bottom-right edge (just inside the dark crack)** you must add a $\,1\text{ px}$ **second-darkest cushion step** — never let the deepest crack cut straight into a bright face or slam into the brightest highlight!
+   - **Step 3.4 $\,3 \times 3$ and zoom-out inspection**: look at the $\,3 \times 3$ ($\,48 \times 48$) and $\,4 \times 4$ ($\,64 \times 64$) tiled arrays and break up any eye-catching structure that reads as "a row of eyes / smiley faces / repeating horizontal dashes".
 4. **Macro vs. micro balance**: always zoom out to judge the tiled result (macro); the texture distribution must make a whole wall read as a natural, granular building material — neither a wall of high-contrast snowy noise nor a dead-flat, smooth plastic slab.
 
 #### B-2 Vanilla block topology (`textures/block/`, checks [15]–[18] according to `--kind`)
@@ -219,16 +224,98 @@ Applies to: perceptually uniform hue conversion and automatic contrast adjustmen
 
 ### Technique E: Practical advice for mod projects
 1. **Sizes are always powers of two** (16 / 32 / 64): a non-power-of-two texture (e.g. 21×21) degrades the mipmaps of the **entire block atlas**, making every distant block shimmer. Animated textures must be an integer multiple of their width in height.
-2. **Model UVs always stay within 0–16**: Blockbench's automatic UV layout can push back faces outside the texture; they look transparent in Blockbench, but in game they sample pixels from **another texture** in the atlas. Check every face before exporting; Blockbench sometimes writes the texture namespace as the project name — change it back to your mod id (`<modid>:`).
+2. **Model UVs always stay within 0–16** (for density and UV checks on custom-shaped models see Technique G; new models are packed automatically by Technique H): Blockbench's automatic UV layout can push back faces outside the texture; they look transparent in Blockbench, but in game they sample pixels from **another texture** in the atlas. Check every face before exporting; Blockbench sometimes writes the texture namespace as the project name — change it back to your mod id (`<modid>:`).
 3. **Tintable textures (`tintindex`) are painted in grayscale**: e.g. the grey masters of biome-tinted grass and leaves; the colour is applied by the game or a palette script, and the texture only carries value; the grayscale ΔV rules still apply.
 4. **Glow layers (`_glow` textures, `light_emission`)**: paint the base texture completely as usual; the glow layer contains **only the glowing pixels**, everything else transparent, and the glowing pixels of the two textures must line up.
 5. **Flips and rotations are done only in model UVs** (e.g. set `uv` and `rotation` in a shared block model template); do not save flipped copies of PNGs.
 6. **Item icons may be 32×32** (e.g. 3D plant icons rendered from a model): at 32×32 every pixel-size rule (margins, outlines, pixel clusters) is doubled.
 7. **Protect hand-painted textures from being overwritten by generator scripts**: route every script-generated texture write through a guard — keep a hash registry of what the script last wrote, and if a file's hash no longer matches the registry (meaning the user edited it by hand or replaced it with a file of the same name), skip it. Keep temporary and AI-generated textures on a separate "to be hand-painted" list so they can be replaced later.
 
+### Technique F: Mob (entity) textures — "calibrated against measured vanilla mobs"
+For: mobs, bosses, mob variants (warm / cold, babies), outer layers and emissive layers. **The full method is in [`references/mob_texture_guide.md`](references/mob_texture_guide.md); read it before painting.** Light, outline, single-pixel and colour-count rules for mobs are **different** from blocks and items — do not apply the Step 2–4 block / item thresholds directly. Key points:
+1. **Understand box UV first**: a `w×h×d` box unfolds from `(u,v)` into a "top / bottom" row and a "right / front / left / back" row; 1 px = 1/16 block, one density for the whole body. The face goes on the front of the head.
+2. **The game shades every face**: do not paint item-style top-left light or dark outlines; each face gets only a very faint top-light / bottom-dark gradient (≤ 0.10), plus a 1–2 px dark band at feet and seams.
+3. **3–5 colours per material, 10–40 for the whole sheet** (vanilla median ~17): upgrades come from strokes, markings, fur flow and seam shadows, **not smooth gradients** (> 48 colours reads as AI airbrush).
+4. **Single-pixel glints and large same-colour areas are allowed**: vanilla orphan pixels have a median of ~15 %, same-colour neighbours 27–72 %; but keep the largest single colour ≤ 35 %.
+5. **Shadows more saturated than lights, hue shift 10–20°**: brown fur shades toward red-brown; undead, insects and mechanical mobs are exceptions.
+6. **Markings and fur flow must continue across faces**; eyes, mouth, pixels under emissive layers and the transparent silhouette stay put when upgrading.
+7. **Climate variants** follow vanilla pigs, cows and chickens: cold variants add furry model parts (30–50 % more opaque pixels), warm variants add saturation; cold variants need not be tinted blue all over.
+8. Check: `python -I scripts/inspect_mob_texture.py <texture> --ref <vanilla mob>`; when upgrading an old texture add `--compare <original>` (silhouette unchanged, per-material mean colour drift ≤ 10 %).
+
+### Technique G: Non-cube models and texture stretching — "one texel density per model"
+For: every custom block / item model with `elements` (thin trunks, canopies, 3D fruit and crops, machines and multiblocks, decorations, handheld 3D models), and block entity renderers (BER / BlockEntityRenderer) that build their own geometry in code. In mods, the most common texture problem is often not the palette but **stretching and mixed resolution**.
+
+**Core idea**: vanilla's "pixel feel" comes from **every face being 16 texels per block** (1 model unit = 1 px). However well the colours are painted, as soon as one face in view is 16 texels/block and another is 40 texels/block you get mixed pixel sizes (mixels) and stretched rectangular pixels, and it immediately stops looking like Minecraft.
+So **decide the density first, then paint**:
+
+1. **Measure first (mandatory)** (run from the mod project root; by default it scans every non-`minecraft` namespace under `src/main/resources/assets/`):
+   ```powershell
+   python -I scripts/inspect_model_uv.py                          # every block + item model
+   python -I scripts/inspect_model_uv.py <model name keyword> --faces   # one model, face by face, with 1:1 suggested UVs
+   ```
+   It reports **texels per block (horizontal × vertical)** for every face and flags `stretch` (< 16), `squeeze` (> 16), `aniso` (horizontal ≠ vertical), `oob` (outside 0–16), `subpx` (half-pixel), `rescale` (rotated with rescale), `non-pot` (texture not a power of two), `missing` (texture not found), plus **⚠ mixed densities** within one model. Single-colour sample faces (UV ≤ 1 texel) are not problems.
+2. **Pick one target density and use only that for the whole model**:
+   - **Blocks, machines, trees, terrain decoration: 16 texels/block** (matches the surrounding vanilla blocks; the default).
+   - **Deliberately high-resolution small objects** (3D fruit, toys, handheld models): may use **32 texels/block** throughout (`--target 32`), but **never mix within one model or one scene**, and neighbouring blocks (e.g. fruit hanging on leaves) use the same density.
+   - **Non-integer ratios are the worst** (e.g. 27.6 or 44.3 texels/block): pixels alternate between big and small.
+3. **Fix the UVs, not the texture size**:
+   - Each face's UV width/height = face width/height × (target density ÷ 16) × (16 ÷ texture width). With a 16×16 texture and target 16 that is simply **UV size = face size** (1:1; `--faces` prints a 1:1 suggested UV).
+   - To fix many models at once, write a small script: keep UVs that are already 1:1 and single-colour samples, and switch the rest to vanilla auto-UV (i.e. delete the `uv` field); split elements that span more than 16 units first so their UVs cannot leave the texture.
+   - **Use integer element sizes** (from/to on the 1 px grid), otherwise the UVs land on half pixels (`subpx`).
+   - **Do not enable `rescale` on 22.5° / 45° rotated elements** (it stretches the texture by 1/cos); make the element longer instead.
+4. **Need more detail? Make the texture bigger and keep the density**: if a canopy needs 32 px of detail, make that face actually 2 blocks wide instead of squeezing 32 px into one block.
+5. **Atlas textures** (one large sheet per model, e.g. 128×64 or 512×256): each part's area on the atlas = the part's area × density; **leave 1 px between parts** and keep every UV strictly inside its own island, or mipmaps bleed neighbouring colours in (for new models, let Technique H pack them automatically).
+6. **Painting on non-cube shapes**:
+   - The game shades each face by direction (top bright, sides darker, bottom darkest), so **do not paint item-style top-left light and dark outlines on 3D model textures** (outlines and shading come from geometry and in-game lighting); give each face only a faint top-light / bottom-dark gradient.
+   - On long thin elements (6 px trunks, pipes) **run the side texture along the long axis**; never squash a square texture onto them.
+   - When one material spans several elements, **the texture must line up across the seam** (like mob markings across faces).
+7. **Geometry drawn in code (BERs, custom meshes)**: compute UVs with one formula, `u = world position (blocks) × 16 ÷ texture width`, so every face is 16 texels/block and side textures tile per block; never stretch a whole texture over faces of arbitrary size. Things that are deliberately smooth materials (e.g. a jelly-like mob body) are exempt.
+8. **Acceptance**: `inspect_model_uv.py` shows zero `stretch / squeeze / aniso / oob` for the fixed models and no ⚠ mixed densities; then take an in-game screenshot next to vanilla blocks and confirm the pixel size matches the grass block beside it.
+
+### Technique H: New 3D models — "zero-overlap UVs + a scripted Screen Space Brush"
+For: custom 3D blocks, plants, machines, decorations and giant props that are **built from scratch or fully repainted** (Technique G fixes existing models' UVs; new models go straight through this pipeline). Tool: [`scripts/ssbrush_baker.py`](scripts/ssbrush_baker.py) (needs numpy + Pillow; `python -I`).
+
+**Why**: painting a 3D model's texture blind on a 2D canvas breaks corners, paints back faces by accident, and when two faces share UVs, fixing one ruins the other. Blockbench's Screen Space Brush works because it does three things at once: **paints only faces that face the screen (back-face culling)**, **paints only unoccluded pixels (depth test)**, and **lays the brush flat on the screen plane** (one continuous stroke across slopes, walls and tops). `ssbrush_baker.py` reproduces all three in code with a virtual camera and ray occlusion.
+
+**Never**: paint a new 3D model's texture blind on a 2D canvas, or make two faces share one UV island by hand (deliberate single-colour samples excepted).
+
+1. **White-box geometry first**: the model JSON has only `from` / `to` / `rotation` in `elements`, no `uv`. Use integer element sizes as in Technique G; avoid `rescale` on rotated elements (supported, but it makes that element's density 1/cos).
+2. **Cull + zero-overlap packing**:
+   - `cull_hidden_faces(cubes)`: removes zero-area faces and faces fully covered by another **unrotated** element (no UV space, less rendering).
+   - `pack_unique_uvs(cubes, ppm, pad=1)`: one UV island per visible face, 1 px gap around each, smallest power-of-two square texture; a built-in `owner` occupancy array asserts that no single pixel overlaps.
+   - **`ppm` = texels per model unit**: `1` = vanilla 16 texels/block (default for blocks, machines, trees, terrain decoration), `2` = 32 texels/block (deliberately high-resolution small objects). Use the same `ppm` within one model and for neighbouring things (Technique G point 2).
+3. **Shade in world space (corners are seamless by construction)**: `ScreenSpaceCanvas` maps every texel centre `(i+0.5)/pw, (j+0.5)/ph` back to its rotated world position and normal; then:
+   - `fill_elements({element: colour})` for per-element base colours; `fill_vertical_gradient(...)` for a world-y gradient; `world_noise(cell, amount)` perturbs value on a world-space grid, giving 2–6 px clusters that continue across faces.
+   - **Do not** add item-style top-left light or dark outlines (the game shades by face direction; see Technique G point 6); keep gradients to a faint top-light / bottom-dark.
+4. **Paint local details with the virtual-camera brush only**:
+   - `screen_space_brush(to_eye, center, p0, p1, radius, rgb, opacity, hardness)`: from a camera looking along `to_eye`, draws a stroke on the screen plane from `p0` to `p1` (model units). Built-in **back-face culling (normal·view > 0.05)** and **ray/OBB occlusion** mean it never bleeds onto back faces or hidden elements. E.g. `(0,1,0)` paints cap spots from straight above; `(1,0.3,1)` paints a rim highlight from 45°.
+   - `project_image(img, to_eye, center, half_w, half_h)`: orthographically projects a reference image (e.g. a crop of a source-game screenshot, see Step 0 question 5) from a view onto the visible faces, as an underpainting or pattern.
+   - Finish with `quantize(levels)` to collapse to a limited palette (no airbrushed gradients, Step 2.1), then check the hue shifting per Step 2.
+5. **Output and acceptance**:
+   - `save_png(path)`: applies a 1 px edge bleed (copies each island's border into the gap) before saving, so mipmaps never pull in neighbouring or transparent pixels.
+   - `write_uvs_back_to_model(model, rects, W, H, "<modid>:block/<name>", removed)`: converts UVs back to 0..16 as `px / texture width × 16`, **keeps each face's existing `cullface` and `tintindex`**, and deletes culled faces.
+   - `render_preview(canvas, path)`: front / back / left / right / top / 45° isometric views (with in-game face shading) + a UV sheet labelling every island with "element index + face". **Always look at it yourself before delivering**: no broken seams, nothing upside-down or mirrored, no painted-through back faces, no dirty vanilla-style speckle.
+   - Orientation self-test: set the colour to world position (`canvas.rgba[..., :3] = pos / 16`) and render a preview; every corner should be a continuous RGB gradient.
+   - Finally run `inspect_model_uv.py` per Technique G point 8 and take an in-game screenshot.
+6. **When the user supplies a Blockbench white-box model**: keep their geometry and rotations exactly; only re-lay the UVs and paint. `ssbrush_baker.py` reads and writes Minecraft JSON: export a `.bbmodel` from Blockbench via "Export → Java Block/Item" first. Block models in 26.x **support three-axis rotation** (`"rotation": {"x": .., "y": .., "z": .., "origin": [..]}`), applied in the game's order (X, then Y, then Z — same as Blockbench); older versions only support single-axis `{axis, angle}`.
+   - **Animated textures and shared part textures**: faces animated with `.mcmeta`, or faces using a 16×16 part texture shared with a BER, cannot be merged into one atlas. Give those faces their own texture variable (e.g. `"#anim"`) and call `parse_mc_model(model, skip_textures={"#anim"})`: they keep their UVs and texture, are neither packed nor repainted (but still occlude), and all other faces are packed as usual.
+7. **Six-face UV axis table** (u left→right, v top→bottom, matching vanilla's default UVs; follow it when writing your own back-projection — the classic mistakes are `north` mirrored horizontally and `down` flipped vertically):
+
+   | Face | Local position | Normal | Texture w × h |
+   | :-- | :-- | :-- | :-- |
+   | `north` (-Z) | `(x1-u·dx, y1-v·dy, z0)` | `(0,0,-1)` | `dx × dy` |
+   | `south` (+Z) | `(x0+u·dx, y1-v·dy, z1)` | `(0,0,+1)` | `dx × dy` |
+   | `east` (+X) | `(x1, y1-v·dy, z1-u·dz)` | `(+1,0,0)` | `dz × dy` |
+   | `west` (-X) | `(x0, y1-v·dy, z0+u·dz)` | `(-1,0,0)` | `dz × dy` |
+   | `up` (+Y) | `(x0+u·dx, y1, z0+v·dz)` | `(0,+1,0)` | `dx × dz` |
+   | `down` (-Y) | `(x0+u·dx, y0, z1-v·dz)` | `(0,-1,0)` | `dx × dz` |
+
+   Rotation (per 26.x `CuboidRotation`): `P_world = R·S·(P_local − origin) + origin`. Single-axis `{axis, angle}` is right-handed counter-clockwise; three-axis `{x, y, z}` is `R = Rz·Ry·Rx` (X first, then Y, then Z). With `rescale: true`, `S` scales **per axis**: each local axis is multiplied by 1 ÷ (the largest absolute component of R·axis), so a single-axis 22.5° rotation scales the two axes perpendicular to the rotation axis by 1/cos θ and leaves the rotation axis unchanged.
+8. **Quick try**: `python -I scripts/ssbrush_baker.py demo <white_model.json> --out <dir> --ppm 1 --ns <modid>` packs the UVs, applies a grey gradient and writes the model, texture and preview so you can check the UV layout first. Your own paint script can load it from the skill's `scripts/` folder with `importlib`, or copy it into the project's tools folder.
+
 ---
 
-## Step 4: File protection and the 18 checks (Mandatory Verification)
+## Step 4: File protection and the 20 checks (Mandatory Verification)
 
 ### 4.1 Backup and protection rules
 1. **Back up before writing**: before overwriting any existing texture under a resource pack's or mod's `assets/<modid>/textures/`, back it up to a project folder that builds do not wipe (e.g. `.texture_backups/<timestamp>_<task>/`; not under `build/`, which `gradlew clean` deletes).
@@ -243,6 +330,12 @@ python -I scripts/inspect_vanilla_texture.py <block>.png --kind block      # or 
 python -I scripts/inspect_vanilla_texture.py <ore>.png --kind ore --base block/stone.png
 ```
 `--kind` options: `auto` (default: fully opaque = block, with transparency = item), `item`, `handheld`, `block`, `planks`, `bricks`, `chiseled`, `ore`.
+**Do not use `--kind` for mob textures**; use the mob checker instead (thresholds calibrated on 32 vanilla mobs; rules in `references/mob_texture_guide.md` sections 2 and 12):
+```powershell
+python -I scripts/inspect_mob_texture.py <mob>.png --ref cow/cow_temperate
+python -I scripts/inspect_mob_texture.py <new>.png --compare <original>.png --ref wolf/wolf
+```
+**When you touch custom-shaped models**, also run `python -I scripts/inspect_model_uv.py` (Technique G).
 If no JAR is found, add `--jar <path>` or set `MC_CLIENT_JAR` (checking local PNGs needs no JAR, but vanilla paths such as `--base block/stone.png` do).
 The script writes `build/previews/texture_audit_<name>.png` (change it with `--output`); you must view that image with your file-reading tool and confirm each of the following checks one by one.
 
@@ -254,22 +347,28 @@ The script writes `build/previews/texture_audit_<name>.png` (change it with `--o
 - [ ] **4. Orphan pixel cleanup**: (blocks in particular) have meaningless isolated single pixels been removed and merged into 2–6 px clusters?
 - [ ] **5. Consistent top-left light source**: are highlights consistently on the **top left** of the object and of every structural cluster, and shadows on the **bottom right**?
 - [ ] **6. Outline softness (sel-out, items)**: does the outline use the material's dark tones rather than dead black? Is the outline on the top-left lit side one step brighter than on the bottom right? Are sharp corners softened where appropriate?
-- [ ] **7. Seamless border test ($3 \times 3$ tiling, blocks)**: in the preview's $3 \times 3$ tiled view, are seams and broken straight lines across the borders completely invisible?
-- [ ] **8. Grid effect test (zoom-out, blocks)**: in the preview's $4 \times 4$ actual-size tiled array, is the visual weight even, with no repeating glaring spots?
+- [ ] **7. Seamless border test ($\,3 \times 3$ tiling, blocks)**: in the preview's $\,3 \times 3$ tiled view, are seams and broken straight lines across the borders completely invisible?
+- [ ] **8. Grid effect test (zoom-out, blocks)**: in the preview's $\,4 \times 4$ actual-size tiled array, is the visual weight even, with no repeating glaring spots?
 
 **Advanced rules (Cotufa + Jappa standard, the 🧭 block of the script output; ⚠️ must be fixed, ℹ️ is a suggestion)**:
 - [ ] **9. Power-of-two size**: 16 / 32 / 64; animated textures are an integer multiple of their width in height.
 - [ ] **10. Colours per ramp**: items 3–7 (dark items up to 8); blocks 4–8 (dark dual-temperature blocks up to 9).
 - [ ] **11. Adjacent value steps**: normal items $\Delta V \ge 8\%$ throughout (dark items may use $\Delta V \ge 3.5\%$ with at most 3 micro-transitions); blocks $\ge 8\%$ between structural tones, allowing 1–4 (dark blocks up to 6) surface micro-grain / cushioning sub-tones of $<5\%$.
-- [ ] **12. Relative hue shift**: normal materials shift lights $+10^\circ \sim +20^\circ$ toward warm and shadows $15^\circ \sim 30^\circ$ toward cool; dark materials follow one of the four dark trajectories (standard dark shift / neutral lights → cool abyss shadows / cool lights → warm brown and crimson-purple dual temperature / rich-chroma dark or fluorescent trajectory).
+- [ ] **12. Relative hue shift**: normal materials shift lights $+10^\circ \sim +20^\circ$ toward warm and shadows $\,15^\circ \sim 30^\circ$ toward cool; dark materials follow one of the four dark trajectories (standard dark shift / neutral lights → cool abyss shadows / cool lights → warm brown and crimson-purple dual temperature / rich-chroma dark or fluorescent trajectory).
 - [ ] **13. Desaturated midtone bridge and saturation cap**: there is a desaturated transition colour in the middle; after excluding very-dark quantisation errors ($V < 15\%, C < 8\%$) there is no real $S \ge 98\%$ pure colour.
 - [ ] **14. No checkerboard dithering**: no 3×3 two-colour alternation.
 - [ ] **15.** (items) **centred in 12–14 px with a 1–2 px margin** (handheld tools exempt) / (blocks) **no torus-wrapped straight lines longer than 4 px**.
 - [ ] **16.** (items) **no L-shaped doubled corners** / (blocks) **planks in 4 rows, staggered brick courses, bevelled chiseled frame, ore rim keeps the base stone** (according to `--kind`).
 - [ ] **17.** (handheld) **pixels follow the $y = 15 - x$ axis** / (chiseled) **central mirror symmetry, emblem is the head of the biome's mob** / (ore) **1 px shadow under ore clusters**.
-- [ ] **18.** (blocks) **Anti-flatness & soft transitions**: the largest single colour share is $\le 55\%$, the adjacent-pixel texture change rate is $\ge 45\%$, and at least $20\%$ of the colour boundaries are soft cushioning transitions with $\Delta\text{Lum} < 0.10$ (eliminating the AI flat-fill plastic look and hard multi-step cliffs).
+- [ ] **18.** (blocks) **Anti-flatness & soft transitions**: the largest single colour share is $\le 55\%$, the adjacent-pixel texture change rate is $\ge 45\%$, and at least $\,20\%$ of the colour boundaries are soft cushioning transitions with $\Delta\text{Lum} < 0.10$ (eliminating the AI flat-fill plastic look and hard multi-step cliffs).
 
-> **All checks passing ≠ done.** The 18 checks measure technique only (colour count, value steps, hue shift, doubled corners, margins); they cannot tell whether it *looks right*. The last gate is always a human look: the comparison sheet must show three columns — **new texture, the source / Step 0 question 5 primary reference, the vanilla anchor** — and ask "would a fan of the source recognise it at 1x?". Warnings that are necessary to match the style target (the source's saturated candy colours, strong highlights, jelly gloss…) **are acceptable**, but state the reason per texture in the report; never darken, muddy or genericise a texture just to reach 0 warnings.
+**Model checks (custom `elements` or new 3D models)**:
+- [ ] **19.** (custom-shaped models) **One texel density**: `inspect_model_uv.py` reports no `stretch / squeeze / aniso / oob`, and each model has a single density (see Technique G).
+- [ ] **20.** (new 3D models) **Zero-overlap UVs and a 6-view preview**: packed with `scripts/ssbrush_baker.py` (owner assertion passes, 1 px gaps and edge bleed), local details painted with the virtual-camera brush, and you have personally looked at the `render_preview` 6 views + UV sheet (see Technique H).
+
+Mob textures use the `inspect_mob_texture.py` report instead (see Technique F); checks 1–18 for blocks / items do not apply to them.
+
+> **All checks passing ≠ done.** These checks measure technique only (colour count, value steps, hue shift, doubled corners, margins); they cannot tell whether it *looks right*. The last gate is always a human look: the comparison sheet must show three columns — **new texture, the source / Step 0 question 5 primary reference, the vanilla anchor** — and ask "would a fan of the source recognise it at 1x?". Warnings that are necessary to match the style target (the source's saturated candy colours, strong highlights, jelly gloss…) **are acceptable**, but state the reason per texture in the report; never darken, muddy or genericise a texture just to reach 0 warnings.
 
 > The thresholds were calibrated on vanilla 26.x (26.2/26.3) textures; items 12 (hue shift), 15 (item margin) and 16 (ore rim) are **stricter than vanilla**, so vanilla textures themselves often trigger warnings. New textures must comply; when reworking existing textures, "no worse than vanilla" is the floor.
 

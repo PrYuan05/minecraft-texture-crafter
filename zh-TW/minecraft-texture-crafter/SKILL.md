@@ -1,18 +1,22 @@
 ---
 name: minecraft-texture-crafter
-description: "Minecraft 原版風格（Vanilla-style / Jappa style）材質繪製與色彩學實戰 Skill。當需要為 Minecraft 模組或資源包繪製、重塑、調整或審查任何物品（Items）、武器工具（如參考原版重錘 mace.png 繪製自訂重錘）、方塊（Blocks）、礦石、木頭或實體貼圖時必須啟用。整合了：(0) 繪製前材質本質定義與現實／原版雙重參考表（Step 0 Material Brief）、(1) 原版 Client JAR（Fabric Loom 快取或官方啟動器）提取與結構重塑法、(2) Watt 像素色彩學與色相偏移（Hue Shifting）公式、(3) Plantkillable 物品剪影／選擇性外框（Sel-Out）與方塊像素簇（Pixel Clustering）降噪法則、(4) ArtsByKev / MoreByKev 3x3 無縫拼接工作流、(5) Cotufa + Jappa 數值化色盤與原版幾何／拓撲規則（物品高對比色階 vs. 方塊「結構主色＋微紋理副色」雙層色階、反 AI 平塗塑膠感與逐階緩衝橋接、45° 對角主軸、12~14 px 置中留白、木板／磚／雕紋／砂岩／礦石拓撲、環面無縫），以及 18 項自動檢核（--kind 依材質類型）。"
+description: "Minecraft 原版風格（Vanilla-style / Jappa style）材質繪製與色彩學實戰 Skill。當需要為 Minecraft 模組或資源包繪製、重塑、調整或審查任何物品（Items）、武器工具（如參考原版重錘 mace.png 繪製自訂重錘）、方塊（Blocks）、礦石、木頭或生物（實體）貼圖，或處理自訂形狀（非立方體）3D 模型的材質拉伸、UV 錯位、混合解析度與新模型的 UV 打包著色時必須啟用。整合了：(0) 繪製前材質本質定義與現實／原版雙重參考表（Step 0 Material Brief）、(1) 原版 Client JAR（Fabric Loom 快取、NeoForge 建置產物或官方啟動器）提取與結構重塑法、(2) Watt 像素色彩學與色相偏移（Hue Shifting）公式、(3) Plantkillable 物品剪影／選擇性外框（Sel-Out）與方塊像素簇（Pixel Clustering）降噪法則、(4) ArtsByKev / MoreByKev 3x3 無縫拼接工作流、(5) Cotufa + Jappa 數值化色盤與原版幾何／拓撲規則（物品高對比色階 vs. 方塊「結構主色＋微紋理副色」雙層色階、反 AI 平塗塑膠感與逐階緩衝橋接、45° 對角主軸、12~14 px 置中留白、木板／磚／雕紋／砂岩／礦石拓撲、環面無縫）、(6) 生物貼圖專欄（原版生物量測校準、box UV、遊戲自動打光、每材質 3~5 色、氣候變體）、(7) 非立方體模型的 texel 密度統一法（inspect_model_uv.py）與 (8) 新 3D 模型的零重疊 UV 打包＋程式版 Screen Space Brush（ssbrush_baker.py），共 20 項檢核。"
 ---
 
 # 🎨 Minecraft 材質繪製與原版參考實戰 Skill (`minecraft-texture-crafter`)
 
-本 Skill 是製作 **Minecraft 原版風格（1.14+ Jappa Style）** 物品與方塊材質的最高準則。所有材質創作都必須同時兼顧 **「現實物理特性（Real-World Material Logic）」**、**「原版基準骨架（Vanilla Archive Reference）」** 與 **「像素色彩學（Hue Shifting & Value Contrast）」**。
+本 Skill 是製作 **Minecraft 原版風格（1.14+ Jappa Style）** 物品、方塊、生物材質與自訂 3D 模型貼圖的最高準則。所有材質創作都必須同時兼顧 **「現實物理特性（Real-World Material Logic）」**、**「原版基準骨架（Vanilla Archive Reference）」** 與 **「像素色彩學（Hue Shifting & Value Contrast）」**。
 
 > [!IMPORTANT]
 > 完整理論與 Blockbench 無縫技巧請隨時參閱同目錄下的參考手冊：
 > [`references/texture_art_handbook.md`](references/texture_art_handbook.md)
+>
+> **畫生物（`textures/entity/`）時改看生物專欄**：[`references/mob_texture_guide.md`](references/mob_texture_guide.md)（工法 F）。
+> **自訂形狀（非立方體）模型**：先看工法 G（修既有模型的 texel 密度）與工法 H（新模型的 UV 打包與著色）。
 
 > [!NOTE]
 > 本文所有腳本指令都以 **Skill 資料夾**為起點（`python -I scripts/inspect_vanilla_texture.py ...`）。
+> 隨附腳本：`inspect_vanilla_texture.py`（物品／方塊 18 項檢核）、`inspect_mob_texture.py`（生物）、`inspect_model_uv.py`（模型 texel 密度）、`ssbrush_baker.py`（新 3D 模型 UV 打包＋著色，需要 numpy）。
 > 安裝在專案的 `.claude/skills/minecraft-texture-crafter/` 時，完整路徑是
 > `.claude/skills/minecraft-texture-crafter/scripts/inspect_vanilla_texture.py`（Antigravity 為 `.agent/skills/...`）。
 > 檢核門檻以原版 26.x（26.2／26.3）貼圖校準，腳本可搭配任何近期版本的 Client JAR 使用。
@@ -61,6 +65,7 @@ description: "Minecraft 原版風格（Vanilla-style / Jappa style）材質繪�
 2. **自動偵測（沒有指定時，挑版本號最新的一個）**：
    - **專案內 Fabric Loom 快取**：`.gradle/loom-cache/minecraftMaven/net/minecraft/minecraft-clientOnly-*/<版本>/minecraft-clientOnly-*-<版本>.jar`（或 `minecraft-merged-*`）
    - **全域 Fabric Loom 快取**：`~/.gradle/caches/fabric-loom/<版本>/minecraft-client-only.jar`（或 `minecraft-client.jar`）
+   - **NeoForge 專案（ModDevGradle）**：`build/moddev/artifacts/minecraft-patched-<版本>.jar`（在 git worktree 裡也會找主工作目錄），或全域 `~/.gradle/caches/neoformruntime/artifacts/minecraft_<版本>_client.jar`
    - **官方啟動器**：`.minecraft/versions/<版本>/<版本>.jar`（Windows `%APPDATA%\.minecraft`、macOS `~/Library/Application Support/minecraft`、Linux `~/.minecraft`）
 3. **內部貼圖路徑**：`assets/minecraft/textures/item/<name>.png`、`assets/minecraft/textures/block/<name>.png`、`assets/minecraft/textures/entity/<name>.png`
 4. **專案自訂參考壓縮檔**：若專案根目錄有交付候選或參考用的資源包 `.zip`，視為使用者的資料，不要刪除或覆寫。
@@ -85,7 +90,7 @@ python -I scripts/inspect_vanilla_texture.py --jar path/to/client.jar block/ston
 - **控制色階數量與「方塊雙層色階架構」（每條材質色階各算）**：
   - **物品（Items）**：每種材質一條，**4 ~ 7 色**（物品在 16×16 圖示下需高對比以凸顯受光面與外框剪影）。複合物品（木柄＋金屬刃）每種材質各算一條。
   - **方塊（Blocks，關鍵反平塗法則）**：每種材質 **5 ~ 8 色**，必須採用 **「雙層色階架構（Two-Tier Palette）」**：
-    1. **結構主色階（4~5 色，錨點間 $\Delta V \approx 8\% \sim 14\%$）**：負責岩縫、凹槽、切面斜角與受光亮邊；啞光岩石／沙岩／木材總明度跨度控制在 $\Delta\text{Lum} \approx 0.18 \sim 0.38$（純細沙頂面 $0.10 \sim 0.20$），**嚴禁**拉到 $> 0.45$ 的金屬級極端對比。
+    1. **結構主色階（4~5 色，錨點間 $\Delta V \approx 8\% \sim 14\%$）**：負責岩縫、凹槽、切面斜角與受光亮邊；啞光岩石／沙岩／木材總明度跨度控制在 $\Delta\text{Lum} \approx 0.18 \sim 0.38$（純細沙頂面 $\,0.10 \sim 0.20$），**嚴禁**拉到 $> 0.45$ 的金屬級極端對比。
     2. **微紋理與緩衝副色階（1~3 色，圍繞固有色插入 $\Delta V \approx 2.5\% \sim 6\%$ / $\Delta\text{Lum} \approx 0.03 \sim 0.07$ 的近鄰色）**：用來交織出底材顆粒感並緩衝深縫與亮面。**切勿為了湊「只用 4~5 色且每階 $\ge 10\%$」而刪光微差副色，否則中間調會退化成單色平塗塑膠板！**
   - **禁止無序噴槍平滑漸層（Airbrush）**：每一格都是色盤裡明確定義的顏色；超過 9~10 色無序過渡才會變成模糊照片（Banding）。
 
@@ -102,19 +107,19 @@ python -I scripts/inspect_vanilla_texture.py --jar path/to/client.jar block/ston
 
 | 色階定位 | 色相 ($H$) 變化趨勢 | 飽和度 ($S$) 趨勢 | 明度 ($V$) 趨勢 | 實戰規範 |
 | :--- | :--- | :--- | :--- | :--- |
-| **極亮點 (Specular)** | Base $+15^\circ \sim +20^\circ$（往黃 / 暖白） | 低 ($25\% \sim 40\%$) | 極高 ($85\% \sim 95\%$) | 高反光點，切勿使用 `#FFFFFF` |
-| **亮部 (Light)** | Base $+10^\circ$（往暖） | 中低 ($45\% \sim 55\%$) | 高 ($70\% \sim 80\%$) | 左上受光面主色 |
-| **固有色 (Base/Mid)** | 材質標準色相 | 中等 ($50\% \sim 65\%$) | 中等 ($50\% \sim 65\%$) | 決定物體顏色的基準點 |
-| **暗部 (Shadow)** | Base 往冷 $15^\circ$（青 / 藍 / 紫） | 依反光度（金屬寶石升、岩石持平） | 低 ($30\% \sim 45\%$) | 右下背光面，帶環境冷光感 |
-| **極暗/輪廓 (Outline)** | Base 往冷 $25^\circ \sim 30^\circ$（深藍 / 深紫褐） | 高 ($75\% \sim 85\%$) | 極低 ($15\% \sim 25\%$) | 外框與深縫，切勿使用 `#000000` |
+| **極亮點 (Specular)** | Base $+15^\circ \sim +20^\circ$（往黃 / 暖白） | 低 ($\,25\% \sim 40\%$) | 極高 ($\,85\% \sim 95\%$) | 高反光點，切勿使用 `#FFFFFF` |
+| **亮部 (Light)** | Base $+10^\circ$（往暖） | 中低 ($\,45\% \sim 55\%$) | 高 ($\,70\% \sim 80\%$) | 左上受光面主色 |
+| **固有色 (Base/Mid)** | 材質標準色相 | 中等 ($\,50\% \sim 65\%$) | 中等 ($\,50\% \sim 65\%$) | 決定物體顏色的基準點 |
+| **暗部 (Shadow)** | Base 往冷 $\,15^\circ$（青 / 藍 / 紫） | 依反光度（金屬寶石升、岩石持平） | 低 ($\,30\% \sim 45\%$) | 右下背光面，帶環境冷光感 |
+| **極暗/輪廓 (Outline)** | Base 往冷 $\,25^\circ \sim 30^\circ$（深藍 / 深紫褐） | 高 ($\,75\% \sim 85\%$) | 極低 ($\,15\% \sim 25\%$) | 外框與深縫，切勿使用 `#000000` |
 
 #### 🌑 深色與黑系材質專項分流（當平均明度 $\overline{\text{Lum}} \le 0.25$ 或平均 $V \le 32\%$ 時強制啟用，詳見手冊第九章）
-- **色相軌跡四選一（不強制亮部往 $55^\circ$ 黃色偏移）**：
+- **色相軌跡四選一（不強制亮部往 $\,55^\circ$ 黃色偏移）**：
   1. **無彩亮部 $\to$ 冷色深淵**（如 `deepslate`、`basalt`、深色板岩）：亮部與中調保持 $S \le 6\%$ 純灰，暗部轉藍紫（$H \approx 190^\circ \sim 285^\circ, S\uparrow$）。
-  2. **冷亮反射 $\to$ 暖褐中調 $\to$ 深紅紫暗縫**（如 `blackstone`、`netherite`、黑色玄武岩類石材）：亮部為冷紫藍灰（$215^\circ \sim 315^\circ$），中調轉暖褐，深縫收斂至暗紅紫（$310^\circ \sim 360^\circ$ 或 $0^\circ \sim 45^\circ$）。
+  2. **冷亮反射 $\to$ 暖褐中調 $\to$ 深紅紫暗縫**（如 `blackstone`、`netherite`、黑色玄武岩類石材）：亮部為冷紫藍灰（$\,215^\circ \sim 315^\circ$），中調轉暖褐，深縫收斂至暗紅紫（$\,310^\circ \sim 360^\circ$ 或 $\,0^\circ \sim 45^\circ$）。
   3. **恆定中高飽和暗色**（如 `nether_bricks`、`dark_oak`）：極低明度（$\overline{\text{Lum}} \le 0.20$）下全程維持 $S \approx 40\% \sim 80\%$ 以保住固有色調。
-  4. **深淵底 ＋ 螢光高光**（如 `sculk`）：暗部佔 $>80\%$，亮部往青綠偏移且 $S$ 反向升至 $85\% \sim 96\%$。
-- **深色明度跨度與面積比**：深色方塊合理總跨度為 $\Delta\text{Lum} \approx 0.11 \sim 0.29$；深色物品相鄰色階允許 $\Delta V \ge 3.5\%$（最多 3 處微過渡）。極暗材質最暗 2~3 階須佔畫布 $65\% \sim 85\%$ 面積，最亮高光階控制在 $\le 10\%$ 面積內。
+  4. **深淵底 ＋ 螢光高光**（如 `sculk`）：暗部佔 $>80\%$，亮部往青綠偏移且 $S$ 反向升至 $\,85\% \sim 96\%$。
+- **深色明度跨度與面積比**：深色方塊合理總跨度為 $\Delta\text{Lum} \approx 0.11 \sim 0.29$；深色物品相鄰色階允許 $\Delta V \ge 3.5\%$（最多 3 處微過渡）。極暗材質最暗 2~3 階須佔畫布 $\,65\% \sim 85\%$ 面積，最亮高光階控制在 $\le 10\%$ 面積內。
 - **極暗區絕對彩度判定**：當 $V < 15\%$ 時，忽略因 RGB 整數步階造成的 HSV 假性 $S=100\%$ 飆升，改以絕對彩度 $C = \frac{\max-\min}{255} < 8\%$ 判定為低彩度過渡。
 
 ### 2.3 共通暗部（Shared Dark）與主從配色
@@ -140,7 +145,7 @@ python -I scripts/inspect_vanilla_texture.py --jar path/to/client.jar block/ston
 1. **提取原版基準骨架**：
    - 從原版 JAR 提取同類道具（例如重錘提取 `item/mace.png`、劍類提取 `item/netherite_sword.png`），觀察其**對角線握柄軸線**（左下 `(0,15)` 至右上）、**重心比例**與**握柄粗細**。
 2. **剪影優先（Silhouette First）與現實結構改造**：
-   - 根據 Step 0 的現實參考物改造外型輪廓，讓縮小到 $1\times$ 物品欄大小時一眼就能與原版區分（例如骨刺重錘在錘頭左上與右下兩側加上向外張開的**古生物骨刺 `#D8E0A8` ~ `#8A9668`**，中心嵌入**青藍能量核**）。
+   - 根據 Step 0 的現實參考物改造外型輪廓，讓縮小到 $\,1\times$ 物品欄大小時一眼就能與原版區分（例如骨刺重錘在錘頭左上與右下兩側加上向外張開的**古生物骨刺 `#D8E0A8` ~ `#8A9668`**，中心嵌入**青藍能量核**）。
    - **消除鋸齒（Jaggies）**：確保外框斜線與曲線呈平滑規律階梯（如 `1 -> 1 -> 2 -> 2 -> 3`），禁止出現突兀的 `1 -> 3 -> 1` 跳躍。
 3. **左上角光源（Top-Left Light Source）與材質分區上色**：
    - 左上緣受光、右下緣背光。
@@ -165,19 +170,19 @@ python -I scripts/inspect_vanilla_texture.py --jar path/to/client.jar block/ston
 4. **無鋸齒曲線（Jaggie-Free Curves）**：曲線的階梯長度要**單調變化**，例如 **4 → 2 → 1 → 2 → 4**；不要長短段隨機交錯（如 1 → 3 → 1）。
 5. **外框角對角相接（Corner-Touching Outlines）**：曲線和斜線上的 1 px 外框以**對角相接**；**嚴禁 2×2 的 L 形實心轉角（Doubled Corners）**，轉角內側多出的那一格要拿掉。
 
-### 工法 B：自然方塊與建材 ——「Plantkillable 像素簇降噪 ＋ ArtsByKev $3 \times 3$ 無縫四部曲」
+### 工法 B：自然方塊與建材 ——「Plantkillable 像素簇降噪 ＋ ArtsByKev $\,3 \times 3$ 無縫四部曲」
 適用於：岩石、地層、鵝卵石、磚塊、木板、沙土、樹皮。
 
 1. **消滅孤兒像素（No Orphan Pixels）與像素簇技法（Pixel Clustering）**：
    - **嚴禁隨機單像素噴點（Pixel Noise）**！
    - 將 2 ~ 6 個同色階像素聚集成**像素簇（Cluster）**，依 Step 0 的現實岩石肌理決定簇的形狀（例如：鵝卵石用圓塊簇、頁岩／板岩用水平薄層簇、查羅石用漩渦纖維簇）。
 2. **對比度收斂與視覺重量均衡（消除 Grid Effect）**：
-   - 方塊明度跨度要比物品更窄、更柔和，且 $16 \times 16$ 四個象限的視覺重量必須均衡，避免大面積平鋪時產生井字網格或重複斑點。
+   - 方塊明度跨度要比物品更窄、更柔和，且 $\,16 \times 16$ 四個象限的視覺重量必須均衡，避免大面積平鋪時產生井字網格或重複斑點。
 3. **無縫繪製四部曲 SOP（所有座標強制使用 `(x % 16, y % 16)` 環繞映射）**：
-   - **Step 3.1 鋪設底色與暗部網格（Base & Grout）**：用**第二暗色**鋪底，再用**最暗色（冷偏）**畫出自然跨越 $16 \times 16$ 邊界的半封閉不規則縫隙網格（禁止畫出筆直十字線，也禁止在平塗底色上只畫零散漂浮短橫線）。
+   - **Step 3.1 鋪設底色與暗部網格（Base & Grout）**：用**第二暗色**鋪底，再用**最暗色（冷偏）**畫出自然跨越 $\,16 \times 16$ 邊界的半封閉不規則縫隙網格（禁止畫出筆直十字線，也禁止在平塗底色上只畫零散漂浮短橫線）。
    - **Step 3.2 編織雙／三色微肌理主體（Blocking in Multi-Tone Grain Clusters）**：用 **2~3 個微差中間調（$\Delta\text{Lum} \approx 0.03 \sim 0.06$）** 交織填滿每個石塊／平整切面內部，徹底消滅 $\ge 4 \times 5$ 的單色平塗死區（即便是 `cut_*` 切製石或 `chiseled_*` 雕紋背景板也必須有微差砂粒斑駁！）。
-   - **Step 3.3 植入左上角光影與逐階緩衝（Top-Left Lighting & 1-Step Cushioning）**：在**每一顆像素簇的左上緣**畫上**亮部色階（暖偏）**（最亮點必須托在次亮簇上，不可孤立漂浮在底色裡造成雪花麻點）；在**右下緣（緊貼深色縫隙內側）**必須補上 $1\text{ px}$ **次暗緩衝色階**，嚴禁最深裂縫直接裸露切割亮色底面或直接撞擊極亮高光！
-   - **Step 3.4 $3 \times 3$ 與遠景檢視（Zoom-Out Inspection）**：觀察 $3 \times 3$（$48 \times 48$）與 $4 \times 4$（$64 \times 64$）平鋪陣列，打散任何看起來像「一排眼睛／笑臉／重複橫虛線」的搶眼結構。
+   - **Step 3.3 植入左上角光影與逐階緩衝（Top-Left Lighting & 1-Step Cushioning）**：在**每一顆像素簇的左上緣**畫上**亮部色階（暖偏）**（最亮點必須托在次亮簇上，不可孤立漂浮在底色裡造成雪花麻點）；在**右下緣（緊貼深色縫隙內側）**必須補上 $\,1\text{ px}$ **次暗緩衝色階**，嚴禁最深裂縫直接裸露切割亮色底面或直接撞擊極亮高光！
+   - **Step 3.4 $\,3 \times 3$ 與遠景檢視（Zoom-Out Inspection）**：觀察 $\,3 \times 3$（$\,48 \times 48$）與 $\,4 \times 4$（$\,64 \times 64$）平鋪陣列，打散任何看起來像「一排眼睛／笑臉／重複橫虛線」的搶眼結構。
 4. **巨觀與微觀平衡（Macro vs. Micro）**：一定要縮小看平鋪的整體效果（巨觀），雜紋分布要讓整面牆看起來是具顆粒體感的自然建材，既不能是滿滿的高對比雪花雜點，也不能是死平光滑的塑膠色塊。
 
 #### B-2 原版方塊結構拓撲（`textures/block/`，檢核腳本 `--kind` 對應的 [15]~[18]）
@@ -219,16 +224,98 @@ python -I scripts/inspect_vanilla_texture.py --jar path/to/client.jar block/ston
 
 ### 工法 E：模組專案的實務建議
 1. **尺寸一律 2 的次方**（16／32／64）：非 2 的次方（例如 21×21）會讓**整個方塊圖集**的 mipmap 降級，遠處所有方塊都變閃。動畫貼圖的高度要是寬度的整數倍。
-2. **模型 UV 一律在 0~16 內**：Blockbench 自動排 UV 時可能把背面排到貼圖外，Blockbench 裡看起來透明，遊戲裡會取到圖集中**別張貼圖**的像素。匯出前每一面都要檢查；Blockbench 有時會把貼圖命名空間寫成專案名稱，要改回你的 mod id（`<modid>:`）。
+2. **模型 UV 一律在 0~16 內**（自訂形狀模型的密度與 UV 檢查見工法 G、新模型用工法 H 自動打包）：Blockbench 自動排 UV 時可能把背面排到貼圖外，Blockbench 裡看起來透明，遊戲裡會取到圖集中**別張貼圖**的像素。匯出前每一面都要檢查；Blockbench 有時會把貼圖命名空間寫成專案名稱，要改回你的 mod id（`<modid>:`）。
 3. **可染色貼圖（`tintindex`）畫成灰階**：例如依生態域染色的草、樹葉的灰色母版，顏色由遊戲或色盤腳本上色，貼圖只負責明暗；灰階的 ΔV 規則照樣適用。
 4. **發光層（`_glow` 貼圖、`light_emission`）**：基底貼圖照常畫完整；發光層**只畫發光的像素**，其餘透明，兩張的發光點位置要對齊。
 5. **翻轉、旋轉只在模型 UV 處理**（例如在共用的方塊模型模板裡設定 `uv` 與 `rotation`），不要另存翻轉過的 PNG。
 6. **物品圖示可以是 32×32**（例如由 3D 模型算繪出的立體植物圖示）：32×32 時所有像素尺寸規則（留白、外框、像素簇）都乘 2。
 7. **保護手繪貼圖不被產生器腳本覆蓋**：腳本產生的貼圖寫入時一律經過一道「防護」——用雜湊登錄表（hash registry）記下腳本上次寫出的內容，若檔案的雜湊已和登錄表不同（代表使用者手動改過或用同檔名覆蓋），就跳過不寫。臨時圖、AI 產生的圖另外列成一份「待手繪清單」，方便之後替換。
 
+### 工法 F：生物（實體）貼圖 ——「原版生物量測校準法」
+適用於：生物、Boss、生物變體（熱帶／寒帶、幼體）、外層覆蓋與發光層。**完整內容在 [`references/mob_texture_guide.md`](references/mob_texture_guide.md)，動筆前必讀。** 生物貼圖的光源、外框、單點像素與色數規則和方塊、物品**不同**，第二～四步的方塊／物品門檻不要直接套用。重點：
+1. **先看懂 box UV**：一個 `w×h×d` 的盒子從 `(u,v)` 展開成「上／下」一列、「右／正／左／背」一列；1 px = 1/16 格，全身同一密度。臉畫在頭部正面。
+2. **遊戲會替每一面打光**：不要畫物品式的左上光源與深色外框；每面只畫很淡的上亮下暗（≤ 0.10），腳底與接縫加 1~2 px 暗帶。
+3. **每種材質 3~5 色、整張 10~40 色**（原版中位數約 17）：升級靠筆觸、斑紋、毛流與接縫陰影，**不是靠平滑漸層**（> 48 色就是 AI 噴槍感）。
+4. **允許單點亮斑與大面積同色**：原版孤兒像素中位數約 15%、同色相鄰 27~72%；但最大單色 ≤ 35%。
+5. **暗部比亮部飽和、色相偏移 10~20°**：棕毛暗部往紅棕；不死、昆蟲、機械生物例外。
+6. **斑紋與毛流跨面要接上**；眼睛、嘴、發光層底下的像素與透明輪廓在升級時不動。
+7. **氣候變體**照原版豬牛雞：寒帶靠加毛的模型部件（不透明像素多 30~50%），熱帶靠飽和度；寒帶不必整張推藍。
+8. 檢核：`python -I scripts/inspect_mob_texture.py <貼圖> --ref <原版生物>`，升級舊圖加 `--compare <原檔>`（輪廓不變、每材質平均色偏 ≤ 10%）。
+
+### 工法 G：非立方體模型與材質拉伸 ——「texel 密度統一法」
+適用於：所有有 `elements` 的自訂方塊／物品模型（細樹幹、樹冠、3D 水果與作物、機器與多方塊結構、裝飾品、手持 3D 模型），以及用程式自己畫幾何的方塊實體渲染器（BER／BlockEntityRenderer）。模組最常見的材質問題往往不是色盤，而是**拉伸與混合解析度**。
+
+**核心觀念**：原版的「像素感」來自**每一面都是 16 texel／格**（1 個模型單位 = 1 px）。顏色畫得再好，只要同一個畫面裡有的面 16 texel／格、有的面 40 texel／格，就會出現「像素大小不一（混合解析度 mixels）」、「被拉長的長方形像素」，看起來立刻不像 Minecraft。
+所以**先決定密度，再畫顏色**：
+
+1. **先量（必做）**（在模組專案根目錄執行；預設掃 `src/main/resources/assets/` 底下所有非 `minecraft` 命名空間）：
+   ```powershell
+   python -I scripts/inspect_model_uv.py                         # 全部方塊＋物品模型
+   python -I scripts/inspect_model_uv.py <模型名稱關鍵字> --faces   # 單一模型逐面 + 1:1 建議 UV
+   ```
+   報告每一面的 **texel／格（橫×縱）**，並標出：`拉伸`（< 16）、`擠壓`（> 16）、`不等比`（橫縱不同）、`超出0~16`、`半像素`、`旋轉縮放`、`非2次方`、`找不到貼圖`，以及 **⚠ 同模型混合解析度**。單色取樣面（UV ≤ 1 texel）不算問題。
+2. **選一個目標密度，整個模型只用這一個**：
+   - **方塊、機器、樹、地形裝飾：16 texel／格**（和周圍原版方塊一致，預設值）。
+   - **刻意做高解析度的小物件**（3D 水果、玩具、手持模型）：可以統一用 **32 texel／格**（`--target 32`），但**同一個模型、同一個畫面裡的東西不能混用**，且相鄰的方塊（例如果實掛在樹葉上）要同一個密度。
+   - **最不能接受的是非整數倍**（例：27.6、44.3 texel／格）：像素會一格大一格小。
+3. **修 UV，而不是縮放貼圖**：
+   - 每一面的 UV 寬高 = 面的寬高 ×（目標密度 ÷ 16）×（16 ÷ 貼圖寬度）。16×16 貼圖、目標 16 時就是 **UV 大小 = 面的大小**（1:1，`--faces` 會印出 1:1 建議 UV）。
+   - 批次修大量模型時，寫一支小腳本：已經 1:1 的 UV 與單色取樣面保留，其餘改成原版自動 UV（等於刪掉 `uv` 欄位）；跨過 16 格的元素先切開，UV 才不會跑出貼圖。
+   - **元素尺寸取整數**（from/to 對齊 1 px 格線），否則 UV 一定落在半個像素上（`半像素`）。
+   - **旋轉 22.5°／45° 的元素不要開 `rescale`**（會把貼圖拉長 1/cos 倍）；改成把元素做長一點。
+4. **要更多細節就加大貼圖，同時保持密度**：例如樹冠需要 32 px 的細節，就讓那一面實際是 2 格寬，而不是把 32 px 擠進 1 格。
+5. **圖集（atlas）貼圖**（一個模型用一張大圖，例如 128×64、512×256）：每個零件在圖集裡佔的區域 = 零件的面積 × 密度；**圖集上每塊零件之間留 1 px 間隔**，UV 嚴格落在自己那塊裡，否則 mipmap 會把旁邊零件的顏色滲進來（新做的模型直接用工法 H 自動打包）。
+6. **在非立方體上畫顏色**：
+   - 遊戲會替每一面依方向打光（上亮、側暗、下最暗），**不要在 3D 模型的貼圖上畫物品式的左上光源與深色外框**（外框和明暗由幾何與遊戲打光產生），每一面只畫很淡的上亮下暗。
+   - 細長元素（6 px 樹幹、管線）的**側面紋理沿長軸方向**，不要把方形紋理壓扁上去。
+   - 同一材質跨過多個元素時，**接縫兩側的紋理要接得上**（像生物貼圖的跨面斑紋）。
+7. **程式畫的幾何（BER、自訂網格）**：在程式裡用同一個公式算 UV：`u = 世界座標（格） × 16 ÷ 貼圖寬度`，讓每一面都是 16 texel／格、側面貼圖跨整格平鋪；不要把整張貼圖硬套在任意大小的面上。刻意做成平滑材質的東西（例如果凍質感的生物身體）不在此限。
+8. **驗收**：`inspect_model_uv.py` 對修過的模型零 `拉伸／擠壓／不等比／超出0~16`，且沒有 ⚠ 混合解析度；再進遊戲和原版方塊並排截圖，確認像素大小和旁邊的草方塊一樣。
+
+### 工法 H：新做的 3D 模型 ——「零重疊 UV ＋ 程式版 Screen Space Brush」
+適用於：**從頭做或整個重畫**的自訂 3D 方塊、植被、機器、裝飾品、巨型道具（工法 G 是修既有模型的 UV；新做的模型直接走這一套）。工具：[`scripts/ssbrush_baker.py`](scripts/ssbrush_baker.py)（需要 numpy＋Pillow，`python -I`）。
+
+**為什麼**：在 2D 畫布上替 3D 模型盲畫，轉角會斷、背面會被一起塗到、兩個面共用 UV 時改一面毀另一面。Blockbench 的 Screen Space Brush 之所以好用，是它同時做了三件事：**只塗面向螢幕的面（背向剔除）**、**只塗沒被擋住的像素（深度遮蔽）**、**筆刷平貼在螢幕平面上**（跨過斜面、垂直面、頂面仍是一道連續的筆觸）。`ssbrush_baker.py` 用虛擬相機＋射線遮蔽在程式裡重現這三件事。
+
+**嚴禁**：在 2D 畫布上盲畫新 3D 模型的貼圖、手動讓兩個面共用同一塊 UV（刻意的單色取樣除外）。
+
+1. **白模幾何優先**：模型 JSON 先只寫 `elements` 的 `from`／`to`／`rotation`，不寫 `uv`。元素尺寸照工法 G 取整數；旋轉元素盡量不開 `rescale`（引擎有支援，但會讓該元素密度變成 1/cos 倍）。
+2. **剔除＋零重疊打包**：
+   - `cull_hidden_faces(cubes)`：移除零面積面，以及被另一個**未旋轉**元素整面貼住的面（不佔 UV、也少渲染）。
+   - `pack_unique_uvs(cubes, ppm, pad=1)`：每個可見面一塊獨立 UV，四周留 1 px 間距，貼圖自動取最小的 2 的次方正方形；內建 `owner` 佔用陣列斷言，有任何 1 px 重疊就直接報錯。
+   - **`ppm` = 每個模型單位幾個 texel**：`1` = 原版 16 texel／格（方塊、機器、樹、地形裝飾的預設），`2` = 32 texel／格（刻意高解析度的小物件）。同一個模型、相鄰的東西用同一個 `ppm`（工法 G 第 2 點）。
+3. **用世界座標著色（轉角天然無縫）**：`ScreenSpaceCanvas` 先把每個 texel 中心 `(i+0.5)/pw, (j+0.5)/ph` 反算成旋轉後的世界座標與法向量，之後：
+   - `fill_elements({元素: 顏色})` 逐元素固有色；`fill_vertical_gradient(...)` 依世界 y 漸層；`world_noise(cell, amount)` 依世界座標格子擾動明度，得到跨面接得上的 2~6 px 像素簇。
+   - **不要**再畫物品式的左上光源和深色外框（遊戲會依面向打光，見工法 G 第 6 點）；漸層只做很淡的上亮下暗。
+4. **局部花紋一律用虛擬相機筆刷**：
+   - `screen_space_brush(to_eye, center, p0, p1, radius, rgb, opacity, hardness)`：從 `to_eye` 方向的相機，在螢幕平面上沿 `p0→p1`（模型單位）刷一筆。內建**背向剔除（法向量·視線 > 0.05）**與**Ray-OBB 遮蔽**，不會穿透到背面或被擋住的元素。例：`(0,1,0)` 從正上方刷菌傘亮斑，`(1,0.3,1)` 從 45° 刷傘緣高光。
+   - `project_image(img, to_eye, center, half_w, half_h)`：把參考圖（例如原作截圖的裁切，見 Step 0 第 5 問）從某個視角正投影到可見面上，當作底稿或花紋。
+   - 刷完用 `quantize(levels)` 收斂成有限色階（避免噴槍式平滑漸層，第二步 2.1），再照第二步檢查色相偏移。
+5. **輸出與驗收**：
+   - `save_png(path)`：輸出前自動做 1 px edge bleed（把每面外圈往間距複製），mipmap 不會從鄰面或透明處滲色。
+   - `write_uvs_back_to_model(model, rects, W, H, "<modid>:block/<名稱>", removed)`：UV 依 `px / 貼圖寬 × 16` 換回 0..16，**保留每面原有的 `cullface`、`tintindex`**，刪掉被剔除的面。
+   - `render_preview(canvas, path)`：前／後／左／右／頂／45° 等角 6 視角（含遊戲的面向打光）＋ 每塊標「元素編號＋面」的 UV 展開圖。**交付前一定要親自看過**：無接縫斷裂、無上下顛倒或左右鏡像、沒有被塗穿的背面、沒有原版髒噪點。
+   - 方向自我檢查：把顏色設成世界座標（`canvas.rgba[..., :3] = pos / 16`）出一張預覽，所有轉角都應該是連續的 RGB 漸層。
+   - 最後照工法 G 第 8 點跑 `inspect_model_uv.py` 並進遊戲截圖。
+6. **使用者給 Blockbench 白模時**：完整保留他的幾何與旋轉，只做 UV 重排與著色。`ssbrush_baker.py` 讀寫 Minecraft JSON：`.bbmodel` 先在 Blockbench 用「匯出 → Java Block/Item」轉成 JSON 再處理。26.x 的方塊模型**支援三軸旋轉**（`"rotation": {"x": .., "y": .., "z": .., "origin": [..]}`），引擎照遊戲的順序處理（先 X、再 Y、最後 Z，和 Blockbench 一致）；舊版只支援單軸 `{axis, angle}`。
+   - **動畫貼圖與共用零件貼圖**：用 `.mcmeta` 做動畫的面、或和 BER 共用的 16×16 零件貼圖的面，不能併進單張圖集。給這些面一個獨立的貼圖變數（例 `"#anim"`），呼叫 `parse_mc_model(model, skip_textures={"#anim"})`：這些面保留原 UV 與貼圖、不打包也不重畫（仍會參與遮蔽計算），其餘的面照常打包。
+7. **六面 UV 軸向表**（u 左→右、v 上→下，和原版預設 UV 一致；自己寫反投影時照這張，最常錯的是 `north` 左右鏡像和 `down` 上下顛倒）：
+
+   | 面 | 局部座標 | 法向量 | 貼圖寬 × 高 |
+   | :-- | :-- | :-- | :-- |
+   | `north` (-Z) | `(x1-u·dx, y1-v·dy, z0)` | `(0,0,-1)` | `dx × dy` |
+   | `south` (+Z) | `(x0+u·dx, y1-v·dy, z1)` | `(0,0,+1)` | `dx × dy` |
+   | `east` (+X) | `(x1, y1-v·dy, z1-u·dz)` | `(+1,0,0)` | `dz × dy` |
+   | `west` (-X) | `(x0, y1-v·dy, z0+u·dz)` | `(-1,0,0)` | `dz × dy` |
+   | `up` (+Y) | `(x0+u·dx, y1, z0+v·dz)` | `(0,+1,0)` | `dx × dz` |
+   | `down` (-Y) | `(x0+u·dx, y0, z1-v·dz)` | `(0,-1,0)` | `dx × dz` |
+
+   旋轉（照 26.x 的 `CuboidRotation`）：`P_world = R·S·(P_local − origin) + origin`。單軸 `{axis, angle}` 是右手法則逆時針；三軸 `{x, y, z}` 是 `R = Rz·Ry·Rx`（先 X、再 Y、最後 Z）。`rescale: true` 時 `S` 是**逐軸**縮放：每個局部軸乘 1 ÷（R·該軸的最大分量絕對值），單軸 22.5° 就是垂直旋轉軸的兩軸 × 1/cos θ、旋轉軸本身不變。
+8. **快速試用**：`python -I scripts/ssbrush_baker.py demo <白模.json> --out <資料夾> --ppm 1 --ns <modid>` 會打包 UV、上灰階漸層底色，並寫出模型、貼圖和預覽圖，方便先看 UV 排得好不好。自己的著色腳本可以用 `importlib` 從 Skill 的 `scripts/` 載入它，或把它複製到專案的工具資料夾。
+
 ---
 
-## 第四步（Step 4）：檔案防護與 18 項檢核（Mandatory Verification）
+## 第四步（Step 4）：檔案防護與 20 項檢核（Mandatory Verification）
 
 ### 4.1 備份與防護規範
 1. **寫入前備份**：覆寫資源包或模組 `assets/<modid>/textures/` 下的現有貼圖前，先備份至專案內一個不會被建置清掉的資料夾（例如 `.texture_backups/<timestamp>_<task>/`；不要放在 `build/`，`gradlew clean` 會清掉）。
@@ -243,6 +330,12 @@ python -I scripts/inspect_vanilla_texture.py <方塊>.png --kind block      # �
 python -I scripts/inspect_vanilla_texture.py <礦石>.png --kind ore --base block/stone.png
 ```
 `--kind` 可用：`auto`（預設：滿版 = block、透空 = item）、`item`、`handheld`、`block`、`planks`、`bricks`、`chiseled`、`ore`。
+**生物貼圖不要用上面的 `--kind`**，改用生物檢核（門檻用原版 32 張生物校準，規則見 `references/mob_texture_guide.md` 第 2、12 節）：
+```powershell
+python -I scripts/inspect_mob_texture.py <生物>.png --ref cow/cow_temperate
+python -I scripts/inspect_mob_texture.py <新>.png --compare <原檔>.png --ref wolf/wolf
+```
+**動到自訂形狀模型時**另外跑 `python -I scripts/inspect_model_uv.py`（工法 G）。
 找不到 JAR 時加 `--jar <路徑>` 或設定 `MC_CLIENT_JAR`（只檢核本地 PNG 時不需要 JAR，但 `--base block/stone.png` 這類原版路徑需要）。
 腳本會自動輸出 `build/previews/texture_audit_<name>.png`（可用 `--output` 改路徑），你必須用讀檔工具檢視該圖片，並逐一確認通過以下檢核。
 
@@ -254,22 +347,28 @@ python -I scripts/inspect_vanilla_texture.py <礦石>.png --kind ore --base bloc
 - [ ] **4. 孤兒像素清理（Orphan Pixels Cleanup）**：（特別針對方塊）是否已消除無意義的孤立單像素，整合成 2~6 像素的像素簇（Clusters）？
 - [ ] **5. 光源一致性（Top-Left Light Source）**：高光是否統一集中在物體與每個結構簇的**左上方**，陰影集中在**右下方**？
 - [ ] **6. 外框柔和度（Sel-Out，針對物品）**：外框是否使用材質深色系而非死黑？左上受光面外框是否比右下亮一階？尖角是否適度破框柔化？
-- [ ] **7. 無縫邊界測試（$3 \times 3$ Tiling，針對方塊）**：在預覽圖的 $3 \times 3$ 平鋪視圖中，跨邊界處是否完全看不出接縫或斷裂直線？
-- [ ] **8. 網格效應測試（Zoom-Out Grid Effect，針對方塊）**：在預覽圖的 $4 \times 4$ 原尺寸縮小平鋪陣列中，視覺重量是否均勻、無重複刺眼斑點？
+- [ ] **7. 無縫邊界測試（$\,3 \times 3$ Tiling，針對方塊）**：在預覽圖的 $\,3 \times 3$ 平鋪視圖中，跨邊界處是否完全看不出接縫或斷裂直線？
+- [ ] **8. 網格效應測試（Zoom-Out Grid Effect，針對方塊）**：在預覽圖的 $\,4 \times 4$ 原尺寸縮小平鋪陣列中，視覺重量是否均勻、無重複刺眼斑點？
 
 **進階規則（Cotufa + Jappa 標準，腳本輸出的 🧭 區塊；⚠️ 要修，ℹ️ 是建議）**：
 - [ ] **9. 2 的次方尺寸**：16／32／64；動畫貼圖高度是寬度的整數倍。
 - [ ] **10. 每條色階的色數**：物品 3~7（深色物品允許至 8）；方塊 4~8（深色雙色溫方塊允許至 9）。
 - [ ] **11. 相鄰色階明度差**：一般物品全程 $\Delta V \ge 8\%$（深色物品允許 $\Delta V \ge 3.5\%$ 且最多 3 處微過渡）；方塊結構主色間 $\ge 8\%$，並允許 1~4 處（深色方塊最多 6 處）$<5\%$ 的表面微紋理／緩衝副色階。
-- [ ] **12. 相對色相偏移**：一般材質亮部往暖 $+10^\circ \sim +20^\circ$、暗部往冷 $15^\circ \sim 30^\circ$；深色材質符合四大深色軌跡之一（標準深色偏移／無彩亮部→冷淵暗部／冷亮→暖褐暗紅紫雙色溫／濃彩深色或螢光軌跡）。
+- [ ] **12. 相對色相偏移**：一般材質亮部往暖 $+10^\circ \sim +20^\circ$、暗部往冷 $\,15^\circ \sim 30^\circ$；深色材質符合四大深色軌跡之一（標準深色偏移／無彩亮部→冷淵暗部／冷亮→暖褐暗紅紫雙色溫／濃彩深色或螢光軌跡）。
 - [ ] **13. 低飽和中間調橋接、飽和度上限**：中段有降飽和過渡色；排除極暗量化誤差（$V < 15\%, C < 8\%$）後無真實 $S \ge 98\%$ 純色。
 - [ ] **14. 禁止棋盤格混色**：沒有 3×3 的兩色交錯。
 - [ ] **15.**（物品）**置中 12~14 px、留白 1~2 px**（手持工具除外）／（方塊）**沒有超過 4 px 的環面直線**。
 - [ ] **16.**（物品）**沒有 L 形雙角**／（方塊）**木板 4 列、磚塊錯縫、雕紋斜面外框、礦石外圍保留原石**（依 `--kind`）。
 - [ ] **17.**（手持）**像素沿 $y = 15 - x$ 主軸**／（雕紋）**中央鏡像對稱，圖騰是該生態域生物的頭像**／（礦石）**礦簇下方有 1 px 陰影**。
-- [ ] **18.**（方塊）**反平塗與色階過渡檢核（Anti-Flatness & Soft Transitions）**：最大單一顏色佔比 $\le 55\%$、相鄰像素紋理變化率 $\ge 45\%$，且至少 $20\%$ 的異色邊界為 $\Delta\text{Lum} < 0.10$ 的柔和緩衝過渡（徹底杜絕 AI 平塗塑膠感與跨階硬切斷層）。
+- [ ] **18.**（方塊）**反平塗與色階過渡檢核（Anti-Flatness & Soft Transitions）**：最大單一顏色佔比 $\le 55\%$、相鄰像素紋理變化率 $\ge 45\%$，且至少 $\,20\%$ 的異色邊界為 $\Delta\text{Lum} < 0.10$ 的柔和緩衝過渡（徹底杜絕 AI 平塗塑膠感與跨階硬切斷層）。
 
-> **檢核全過 ≠ 完成。** 這 18 項只量技法（色數、明度差、色相偏移、雙角、留白），量不出「像不像」。最後一關一定是人眼：對照圖必須同時放**新圖、原作／Step 0 第 5 問的主參考、原版錨點**三欄，問「原作玩家在 1x 認得出來嗎？」。為了符合模仿對象而必要的警告（例如原作的高飽和糖果色、強高光、果凍光澤）**可以接受**，但要在報告裡逐張寫明原因；不要為了 0 警告把顏色壓暗、壓髒或把造型改成通用骨架。
+**模型項目（有自訂 `elements` 或新做 3D 模型時）**：
+- [ ] **19.**（自訂形狀模型）**texel 密度統一**：`inspect_model_uv.py` 無 `拉伸／擠壓／不等比／超出0~16`，同一模型只有一種密度（見工法 G）。
+- [ ] **20.**（新做的 3D 模型）**零重疊 UV 與 6 視角預覽**：用 `scripts/ssbrush_baker.py` 打包（owner 斷言通過、1 px 間距與 edge bleed），局部花紋用虛擬相機筆刷畫，並親自看過 `render_preview` 的 6 視角＋UV 展開圖（見工法 H）。
+
+生物貼圖改用 `inspect_mob_texture.py` 的報告（見工法 F），不套用 1~18 項的方塊／物品門檻。
+
+> **檢核全過 ≠ 完成。** 這些檢核只量技法（色數、明度差、色相偏移、雙角、留白），量不出「像不像」。最後一關一定是人眼：對照圖必須同時放**新圖、原作／Step 0 第 5 問的主參考、原版錨點**三欄，問「原作玩家在 1x 認得出來嗎？」。為了符合模仿對象而必要的警告（例如原作的高飽和糖果色、強高光、果凍光澤）**可以接受**，但要在報告裡逐張寫明原因；不要為了 0 警告把顏色壓暗、壓髒或把造型改成通用骨架。
 
 > 門檻是用原版 26.x（26.2／26.3）貼圖校準過的；第 12 項（色相偏移）、第 15 項（物品留白）、第 16 項（礦石外圍）**比原版更嚴**，原版本身也常跳警告，新畫的貼圖要符合，改舊圖時以「不比原版差」為底線。
 
